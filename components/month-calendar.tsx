@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
 const FIRST_WEEKDAY = 5; // getUTCDay() of Friday
 
-/** Five steps of one hue (the accent): more hours, deeper color. */
+/** Five steps of green: more hours, deeper green (light → dark). */
 const LEVELS = [
   { min: 0, className: "bg-card", label: "No time" },
-  { min: 60, className: "bg-primary/[0.08]", label: "Under 1h" },
-  { min: 3600, className: "bg-primary/[0.16]", label: "1–3h" },
-  { min: 3 * 3600, className: "bg-primary/[0.26]", label: "3–5h" },
-  { min: 5 * 3600, className: "bg-primary/[0.38]", label: "5h+" },
+  { min: 60, className: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-50", label: "Under 1h" },
+  { min: 3600, className: "border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-900 dark:text-emerald-50", label: "1–3h" },
+  { min: 3 * 3600, className: "border-emerald-500 bg-emerald-400 text-emerald-950 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white", label: "3–5h" },
+  { min: 5 * 3600, className: "border-emerald-700 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950", label: "5h+" },
 ];
 
 function levelFor(seconds: number) {
@@ -122,7 +122,7 @@ export function MonthCalendarView({ cal, today }: { cal: MonthCalendar; today: s
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
           <span className="mr-auto inline-flex items-center gap-1">
-            <ActualIcon className="size-3.5 text-primary" aria-hidden="true" /> Actual time spent
+            <ActualIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> Actual time spent
           </span>
           <span>Less</span>
           {LEVELS.map((l) => (
@@ -154,7 +154,7 @@ function DayCell({ day, today, index }: { day: CalendarDay; today: string; index
       style={{ "--i": index } as React.CSSProperties}
       className={cn(
         "enter-pop group relative flex aspect-square flex-col rounded-xl border border-border/60 p-1.5 transition-all duration-200 outline-none sm:aspect-auto sm:min-h-24 sm:rounded-2xl sm:p-2.5",
-        "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50",
+        "hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-500/20 focus-visible:ring-3 focus-visible:ring-ring/50",
         level.className,
         isFuture && "opacity-50",
         isToday && "border-primary/60 ring-2 ring-primary/25",
@@ -163,7 +163,7 @@ function DayCell({ day, today, index }: { day: CalendarDay; today: string; index
       <span
         className={cn(
           "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors sm:size-7 sm:text-sm",
-          isToday ? "bg-primary text-primary-foreground shadow-sm shadow-primary/40" : "text-foreground group-hover:bg-primary/10",
+          isToday ? "bg-primary text-primary-foreground shadow-sm shadow-primary/40" : "group-hover:bg-black/5 dark:group-hover:bg-white/10",
         )}
       >
         {Number(day.date.slice(8))}
@@ -171,7 +171,7 @@ function DayCell({ day, today, index }: { day: CalendarDay; today: string; index
 
       {hasTime && (
         <p className="mt-auto flex items-center justify-center gap-1 text-[11px] leading-none font-semibold tabular-nums sm:justify-start sm:text-base">
-          <ActualIcon className="hidden size-4 shrink-0 text-primary transition-transform group-hover:scale-110 sm:block" aria-hidden="true" />
+          <ActualIcon className="hidden size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110 sm:block" aria-hidden="true" />
           <span className="sm:hidden">{(day.actualSeconds / 3600).toFixed(1)}h</span>
           <span className="hidden sm:inline">{formatMinutesLong(day.actualSeconds / 60)}</span>
         </p>
