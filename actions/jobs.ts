@@ -21,13 +21,27 @@ export async function saveJob(id: string | null, input: JobFormInput): Promise<A
     apply_date: v.applyDate,
     status: v.status,
     result: v.result,
+    exam_date: v.examDate,
+    circular_url: v.circularUrl,
+    notes: v.notes,
   };
 
-  const query =
+  const run = (values: Partial<typeof fields>) =>
     id === null
-      ? supabase.from("job_applications").insert(fields).select("id")
-      : supabase.from("job_applications").update(fields).eq("id", id).select("id");
-  const { data, error } = await query;
+      ? supabase.from("job_applications").insert(values as typeof fields).select("id")
+      : supabase.from("job_applications").update(values).eq("id", id).select("id");
+  let { data, error } = await run(fields);
+
+  // PGRST204 / 42703: a column is missing, so 005_job_exam_dates.sql hasn't been run yet.
+  // Save the basic fields anyway, and say what was left out.
+  if (error?.code === "PGRST204" || error?.code === "42703") {
+    const { exam_date, circular_url, notes, ...basic } = fields;
+    ({ data, error } = await run(basic));
+    if (!error && data?.length && (exam_date || circular_url || notes)) {
+      refresh();
+      return fail("Saved, except the exam date, link and notes: run supabase/005_job_exam_dates.sql in Supabase to enable them.");
+    }
+  }
   if (error) return fromDbError(error, id === null ? "Couldn't add the job." : "Couldn't save the job.");
   if (!data?.length) return fail("Couldn't save the job. Reload and try again.");
   refresh();

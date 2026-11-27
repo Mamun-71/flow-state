@@ -31,9 +31,12 @@ export function DatePicker({
   className,
   size = "default",
   align = "start",
+  clearable = false,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
 }: {
+  /** Show a Clear button (the value becomes ""). */
+  clearable?: boolean;
   id?: string;
   value: string;
   onChange: (value: string) => void;
@@ -135,6 +138,15 @@ export function DatePicker({
               {q.label}
             </button>
           ))}
+          {clearable && value && (
+            <button
+              type="button"
+              onClick={() => pick("")}
+              className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Clear
+            </button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

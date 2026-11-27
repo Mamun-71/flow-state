@@ -180,6 +180,9 @@ export type Database = {
           apply_date: string;
           status: JobStatus;
           result: JobResult | null;
+          exam_date: string | null;
+          circular_url: string | null;
+          notes: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -193,6 +196,9 @@ export type Database = {
           apply_date: string;
           status?: JobStatus;
           result?: JobResult | null;
+          exam_date?: string | null;
+          circular_url?: string | null;
+          notes?: string | null;
           created_at?: string;
           updated_at?: string;
         };

@@ -8,6 +8,8 @@ import {
   CalendarDaysIcon,
   CheckCircle2Icon,
   CircleDashedIcon,
+  ExternalLinkIcon,
+  GraduationCapIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -39,19 +41,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { JOB_GRADES, JOB_STATUSES, jobSchema, type JobFormInput, type JobFormValues } from "@/lib/validation";
 import type { JobApplication, JobResult, JobStatus } from "@/lib/database.types";
 import { diffDays, formatDate, todayStr } from "@/lib/dates";
+import { JOB_STAGES, JOB_STATUS_LABEL, URGENCY_CLASS, countdownLabel, daysUntil, urgencyOf } from "@/lib/job-meta";
+import type { JobsSetup } from "@/lib/jobs";
+import { Textarea } from "@/components/ui/textarea";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
-const STATUS_LABEL: Record<JobStatus, string> = {
-  preli: "Preli",
-  written: "Written",
-  viva: "Viva",
-  practical: "Practical",
-  not_appeared: "Not Appeared",
-};
-
-/** The exam stages, in order. "Not Appeared" sits outside the track. */
-const STAGES: JobStatus[] = ["preli", "written", "viva", "practical"];
+const STATUS_LABEL = JOB_STATUS_LABEL;
+const STAGES = JOB_STAGES;
 
 const RESULT_OPTIONS: { value: "" | JobResult; label: string; icon: typeof CheckCircle2Icon; active: string }[] = [
   { value: "", label: "Pending", icon: CircleDashedIcon, active: "border-status-todo/50 bg-status-todo/10 text-foreground" },
@@ -61,7 +58,9 @@ const RESULT_OPTIONS: { value: "" | JobResult; label: string; icon: typeof Check
 
 type Filter = "all" | JobStatus | "pass" | "fail";
 
-export function JobBoard({ jobs, needsSetup }: { jobs: JobApplication[]; needsSetup: boolean }) {
+export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsSetup }) {
+  const needsSetup = setup === "table";
+  const today = todayStr();
   const [dialog, setDialog] = useState<{ job?: JobApplication } | null>(null);
   const [deleting, setDeleting] = useState<JobApplication | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -130,12 +129,16 @@ export function JobBoard({ jobs, needsSetup }: { jobs: JobApplication[]; needsSe
         }
       />
 
-      {needsSetup && (
+      {setup !== "ok" && (
         <div role="alert" className="rounded-2xl border border-status-over/40 bg-status-over/10 p-4 text-sm">
-          <p className="font-medium">One-time setup needed</p>
+          <p className="font-medium">{needsSetup ? "One-time setup needed" : "One more database step"}</p>
           <p className="mt-1 text-muted-foreground">
-            Run <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">supabase/004_jobs.sql</code> in the
-            Supabase SQL editor, then reload this page.
+            Run{" "}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
+              {needsSetup ? "supabase/004_jobs.sql" : "supabase/005_job_exam_dates.sql"}
+            </code>{" "}
+            in the Supabase SQL editor, then reload this page.
+            {!needsSetup && " It adds exam dates, circular links and notes."}
           </p>
         </div>
       )}
@@ -155,7 +158,14 @@ export function JobBoard({ jobs, needsSetup }: { jobs: JobApplication[]; needsSe
         </StatTile>
       </section>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      {jobs.length > 0 && (
+        <div className="grid gap-3 lg:grid-cols-3">
+          <UpcomingExams jobs={jobs} today={today} className="lg:col-span-2" />
+          <Pipeline jobs={jobs} />
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative lg:w-72">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
@@ -167,7 +177,7 @@ export function JobBoard({ jobs, needsSetup }: { jobs: JobApplication[]; needsSe
             className="h-10 rounded-xl bg-card pl-9"
           />
         </div>
-        <div role="tablist" aria-label="Filter by status" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:pb-0">
+        <div role="tablist" aria-label="Filter by status" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 lg:pb-0">
           {filters.map((f) => (
             <button
               key={f.value}
@@ -260,6 +270,102 @@ function StatTile({
   );
 }
 
+/** A timeline of the exams still ahead, nearest first, with countdowns. */
+function UpcomingExams({ jobs, today, className }: { jobs: JobApplication[]; today: string; className?: string }) {
+  const upcoming = jobs
+    .filter((j) => j.exam_date && j.exam_date >= today && j.result === null)
+    .map((j) => ({ ...j, daysLeft: daysUntil(j.exam_date!, today) }))
+    .sort((a, b) => a.daysLeft - b.daysLeft)
+    .slice(0, 4);
+
+  return (
+    <section
+      aria-label="Upcoming exams"
+      style={{ "--i": 4 } as React.CSSProperties}
+      className={cn("enter relative overflow-hidden rounded-3xl border bg-card p-4 shadow-xs md:p-5", className)}
+    >
+      <div className="flex items-center gap-2 text-sm font-medium">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+          <GraduationCapIcon className="size-4" />
+        </span>
+        Upcoming exams
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{upcoming.length ? "Nearest first" : ""}</span>
+      </div>
+      {upcoming.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          No exam dates yet. Edit a job and set <span className="font-medium text-foreground">Next exam date</span> to get a countdown
+          here and on Today.
+        </p>
+      ) : (
+        <ol className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          {upcoming.map((j) => {
+            const tone = URGENCY_CLASS[urgencyOf(j.daysLeft)];
+            return (
+              <li key={j.id} className="flex items-center gap-3 rounded-2xl border bg-background/50 p-3 dark:bg-input/10">
+                <div className={cn("flex w-14 shrink-0 flex-col items-center rounded-xl py-1.5", tone.chip)}>
+                  {j.daysLeft === 0 ? (
+                    <span className="text-sm font-bold">Today</span>
+                  ) : (
+                    <>
+                      <span className="text-xl leading-none font-bold tabular-nums">{j.daysLeft}</span>
+                      <span className="mt-0.5 text-[10px] font-medium uppercase">{j.daysLeft === 1 ? "day" : "days"}</span>
+                    </>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold" title={j.title}>
+                    {STATUS_LABEL[j.status]} · {j.organization}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{j.post_name}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">{formatDate(j.exam_date!, "EEE, d MMM yyyy")}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** How many applications sit at each stage, as one stacked bar. */
+function Pipeline({ jobs }: { jobs: JobApplication[] }) {
+  const rows = [
+    ...STAGES.map((s, i) => ({ key: s, label: STATUS_LABEL[s], color: `color-mix(in oklch, var(--primary) ${35 + i * 20}%, var(--card))` })),
+    { key: "not_appeared" as JobStatus, label: STATUS_LABEL.not_appeared, color: "var(--status-todo)" },
+  ].map((r) => ({ ...r, count: jobs.filter((j) => j.status === r.key).length }));
+  const total = jobs.length || 1;
+
+  return (
+    <section
+      aria-label="Pipeline"
+      style={{ "--i": 5 } as React.CSSProperties}
+      className="enter rounded-3xl border bg-card p-4 shadow-xs md:p-5"
+    >
+      <div className="flex items-center gap-2 text-sm font-medium">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-foreground/75">
+          <JobsIcon className="size-4" />
+        </span>
+        Pipeline
+      </div>
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        {rows.map((r) =>
+          r.count ? <div key={r.key} className="bar-grow-x h-full" style={{ width: `${(r.count / total) * 100}%`, backgroundColor: r.color }} /> : null,
+        )}
+      </div>
+      <ul className="mt-3 grid gap-1.5">
+        {rows.map((r) => (
+          <li key={r.key} className="flex items-center gap-2 text-xs">
+            <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: r.color }} aria-hidden="true" />
+            <span className="flex-1">{r.label}</span>
+            <span className="font-medium tabular-nums">{r.count}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index: number; onEdit: () => void; onDelete: () => void }) {
   const days = diffDays(todayStr(), job.apply_date);
   const ago = days === 0 ? "today" : days === 1 ? "yesterday" : days > 0 ? `${days} days ago` : `in ${-days} days`;
@@ -290,17 +396,38 @@ function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index:
           </p>
           <p className="mt-0.5 truncate text-sm">{job.post_name}</p>
         </div>
-        <div className="flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+        <div className="flex shrink-0 items-center">
+          {job.circular_url && (
+            <a
+              href={job.circular_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open the circular for ${job.title}`}
+              title="Open circular"
+              className="flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <ExternalLinkIcon className="size-4" />
+            </a>
+          )}
+          <span className="flex items-center opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
           <Button size="icon-sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${job.title}`}>
             <PencilIcon />
           </Button>
           <Button size="icon-sm" variant="ghost" onClick={onDelete} aria-label={`Delete ${job.title}`} className="hover:text-destructive">
             <Trash2Icon />
           </Button>
+          </span>
         </div>
       </div>
 
       <StageTrack status={job.status} result={job.result} />
+
+      {(job.exam_date || job.notes) && (
+        <div className="grid gap-2">
+          {job.exam_date && <ExamChip date={job.exam_date} status={job.status} decided={job.result !== null} />}
+          {job.notes && <p className="line-clamp-2 text-xs text-muted-foreground" title={job.notes}>{job.notes}</p>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
         <span className="inline-flex items-center gap-1.5 text-muted-foreground" title={formatDate(job.apply_date, "EEEE, d MMMM yyyy")}>
@@ -315,6 +442,28 @@ function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index:
         </span>
       </div>
     </li>
+  );
+}
+
+/** "Written exam in 5 days" (colored by urgency), or a quiet past date. */
+function ExamChip({ date, status, decided }: { date: string; status: JobStatus; decided: boolean }) {
+  const daysLeft = daysUntil(date, todayStr());
+  const what = status === "not_appeared" ? "Exam" : `${STATUS_LABEL[status]} exam`;
+  if (daysLeft < 0 || decided) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <GraduationCapIcon className="size-3.5" aria-hidden="true" />
+        {what} {daysLeft < 0 ? "was" : "on"} {formatDate(date, "d MMM yyyy")}
+      </p>
+    );
+  }
+  const tone = URGENCY_CLASS[urgencyOf(daysLeft)];
+  return (
+    <p className={cn("flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium", tone.chip)}>
+      <GraduationCapIcon className="size-3.5" aria-hidden="true" />
+      {what} {countdownLabel(daysLeft).toLowerCase()}
+      <span className="font-normal opacity-80">· {formatDate(date, "EEE, d MMM")}</span>
+    </p>
   );
 }
 
@@ -408,6 +557,9 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
       applyDate: job?.apply_date ?? todayStr(),
       status: job?.status ?? "preli",
       result: job?.result ?? "",
+      examDate: job?.exam_date ?? "",
+      circularUrl: job?.circular_url ?? "",
+      notes: job?.notes ?? "",
     },
   });
   const status = useWatch({ control, name: "status" });
@@ -532,6 +684,56 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
             })}
           </div>
         </fieldset>
+
+        <div className="grid gap-4 rounded-2xl border border-primary/20 bg-primary/[0.03] p-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="job-exam-date">Next exam date</Label>
+            <Controller
+              control={control}
+              name="examDate"
+              render={({ field }) => (
+                <DatePicker
+                  id="job-exam-date"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  placeholder="Not announced yet"
+                  clearable
+                  invalid={Boolean(errors.examDate)}
+                />
+              )}
+            />
+            <p className="text-xs text-muted-foreground">Shows a countdown here and on Today.</p>
+            <FieldError message={errors.examDate?.message} />
+          </div>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="job-circular">Circular link</Label>
+            <Input
+              id="job-circular"
+              type="url"
+              inputMode="url"
+              maxLength={500}
+              placeholder="https://bpsc.gov.bd/…"
+              className="h-10"
+              aria-invalid={Boolean(errors.circularUrl)}
+              {...register("circularUrl")}
+            />
+            <p className="text-xs text-muted-foreground">Dates change: keep the official notice one tap away.</p>
+            <FieldError message={errors.circularUrl?.message} />
+          </div>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="job-notes">Notes</Label>
+          <Textarea
+            id="job-notes"
+            rows={3}
+            maxLength={1000}
+            placeholder="Exam centre, roll number, syllabus focus, admit card reminder…"
+            aria-invalid={Boolean(errors.notes)}
+            {...register("notes")}
+          />
+          <FieldError message={errors.notes?.message} />
+        </div>
       </div>
 
       <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-popover/95 px-5 py-3.5 backdrop-blur">

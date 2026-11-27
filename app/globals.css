@@ -287,6 +287,27 @@
   animation: ring-draw 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Bars grow from their base on first paint. */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms + 150ms);
+}
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.bar-grow-x {
+  transform-origin: left;
+  animation: bar-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+
 /* Interactive cards lift slightly on hover. */
 .lift {
   transition:

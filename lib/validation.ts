@@ -102,6 +102,24 @@ export const jobSchema = z.object({
   result: z
     .union([z.enum(JOB_RESULTS), z.literal("")])
     .transform((v) => (v === "" ? null : v)),
+  /** The next exam (for the current stage). Optional. */
+  examDate: z
+    .union([dateStr, z.literal("")])
+    .optional()
+    .transform((v) => (v ? v : null)),
+  circularUrl: z
+    .string()
+    .trim()
+    .max(500, "Up to 500 characters")
+    .refine((v) => v === "" || /^https?:\/\/\S+$/i.test(v), "Paste a full link starting with https://")
+    .optional()
+    .transform((v) => (v ? v : null)),
+  notes: z
+    .string()
+    .trim()
+    .max(1000, "Up to 1000 characters")
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 export type JobFormInput = z.input<typeof jobSchema>;
 export type JobFormValues = z.output<typeof jobSchema>;
