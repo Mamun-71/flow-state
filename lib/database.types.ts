@@ -20,6 +20,8 @@ export type AdminUserRow = {
   last_active_at: string | null;
 };
 export type SessionSource = "timer" | "manual";
+export type JobStatus = "preli" | "written" | "viva" | "practical" | "not_appeared";
+export type JobResult = "pass" | "fail";
 
 export type Database = {
   public: {
@@ -167,6 +169,36 @@ export type Database = {
           },
         ];
       };
+      job_applications: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          organization: string;
+          post_name: string;
+          grade: number | null;
+          apply_date: string;
+          status: JobStatus;
+          result: JobResult | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          title: string;
+          organization: string;
+          post_name: string;
+          grade?: number | null;
+          apply_date: string;
+          status?: JobStatus;
+          result?: JobResult | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["job_applications"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -189,3 +221,4 @@ export type Subcategory = Database["public"]["Tables"]["subcategories"]["Row"];
 export type Task = Database["public"]["Tables"]["tasks"]["Row"];
 export type TimeSession = Database["public"]["Tables"]["time_sessions"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+export type JobApplication = Database["public"]["Tables"]["job_applications"]["Row"];

@@ -34,16 +34,24 @@ export const taskSchema = z
     status: z.enum(TASK_STATUSES),
     estimateHours: timePart(24, "Hours"),
     estimateMinutes: timePart(59, "Minutes"),
+    /** Only on Add: time already spent. It becomes one manual session. */
+    actualHours: timePart(24, "Hours").optional(),
+    actualMinutes: timePart(59, "Minutes").optional(),
   })
   .superRefine((v, ctx) => {
     const estimate = v.estimateHours * 60 + v.estimateMinutes;
     if (estimate < 1 || estimate > 1440) {
       ctx.addIssue({ code: "custom", path: ["estimateHours"], message: "Estimate must be between 0:01 and 24:00" });
     }
+    const actual = (v.actualHours ?? 0) * 60 + (v.actualMinutes ?? 0);
+    if (actual > 1440) {
+      ctx.addIssue({ code: "custom", path: ["actualHours"], message: "Actual time can be up to 24:00" });
+    }
   })
-  .transform(({ estimateHours, estimateMinutes, ...rest }) => ({
+  .transform(({ estimateHours, estimateMinutes, actualHours, actualMinutes, ...rest }) => ({
     ...rest,
     estimate: estimateHours * 60 + estimateMinutes,
+    actual: (actualHours ?? 0) * 60 + (actualMinutes ?? 0),
   }));
 export type TaskFormInput = z.input<typeof taskSchema>;
 export type TaskFormValues = z.output<typeof taskSchema>;
@@ -72,6 +80,31 @@ export const subcategorySchema = z.object({
   categoryId: uuid,
   name: z.string().trim().min(1, "Enter a name").max(60, "Up to 60 characters"),
 });
+
+export const JOB_STATUSES = ["preli", "written", "viva", "practical", "not_appeared"] as const;
+export const JOB_RESULTS = ["pass", "fail"] as const;
+export const JOB_GRADES = Array.from({ length: 12 }, (_, i) => i + 9); // 9–20
+
+const jobText = (label: string) =>
+  z.string().trim().min(1, `Enter the ${label}`).max(160, "Up to 160 characters");
+
+/** The Add / Edit job application form. */
+export const jobSchema = z.object({
+  title: jobText("title"),
+  organization: jobText("organization name"),
+  postName: jobText("post name"),
+  grade: z
+    .string()
+    .refine((v) => v === "" || JOB_GRADES.includes(Number(v)), "Pick a grade from 9 to 20")
+    .transform((v) => (v === "" ? null : Number(v))),
+  applyDate: dateStr,
+  status: z.enum(JOB_STATUSES),
+  result: z
+    .union([z.enum(JOB_RESULTS), z.literal("")])
+    .transform((v) => (v === "" ? null : v)),
+});
+export type JobFormInput = z.input<typeof jobSchema>;
+export type JobFormValues = z.output<typeof jobSchema>;
 
 export const idSchema = uuid;
 export const statusSchema = z.enum(["todo", "in_progress", "done"]);

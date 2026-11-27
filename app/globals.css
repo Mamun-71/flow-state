@@ -184,8 +184,96 @@
   animation: live-pulse 2s ease-out infinite;
 }
 
+/* ── Motion: short, soft, and never in the way ─────────────── */
+
+/* Each page eases up into place on navigation (see app/(app)/template.tsx). */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Lists: items rise in one after another. Set --i to the item's index. */
+.enter {
+  animation: page-enter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 45ms);
+}
+
+/* Grids of small tiles (calendar days): a quick scale-in wave. */
+@keyframes enter-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.enter-pop {
+  animation: enter-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 40) * 12ms);
+}
+
+/* A slow sheen across featured surfaces. */
+@keyframes sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+.sheen {
+  position: relative;
+  overflow: hidden;
+}
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, white 22%, transparent), transparent);
+  animation: sheen 5.5s ease-in-out 1.2s infinite;
+}
+.dark .sheen::after {
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, white 7%, transparent), transparent);
+}
+
+/* Ring progress draws in from zero on first paint. */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-full);
+  }
+}
+.ring-draw {
+  animation: ring-draw 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Interactive cards lift slightly on hover. */
+.lift {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px -12px color-mix(in oklch, var(--primary) 30%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .live-dot {
+  .live-dot,
+  .sheen::after {
     animation: none;
   }
   *,

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { dateSchema, idSchema, statusSchema, taskSchema, type TaskFormInput } from "@/lib/validation";
 import { fail, fromDbError, fromZodError, type ActionResult } from "@/lib/action-result";
 import type { TaskStatus } from "@/lib/database.types";
+import { todayStr, zonedDateTime } from "@/lib/dates";
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
@@ -18,6 +19,18 @@ async function subcategoryMatches(supabase: Supabase, categoryId: string, subcat
     .eq("category_id", categoryId)
     .maybeSingle();
   return Boolean(data);
+}
+
+/**
+ * Where the default session for time entered on Add goes: on a past day it starts
+ * at 09:00 that day; today (or a future plan) it ends now. Never in the future.
+ */
+function defaultSessionRange(plannedDate: string, minutes: number): { start: Date; end: Date } {
+  const ms = minutes * 60_000;
+  const now = Date.now();
+  let start = plannedDate < todayStr() ? zonedDateTime(plannedDate, "09:00").getTime() : now - ms;
+  if (start + ms > now) start = now - ms;
+  return { start: new Date(start), end: new Date(start + ms) };
 }
 
 const subcategoryMismatch = () =>
@@ -51,11 +64,13 @@ export async function saveTask(id: string | null, input: TaskFormInput): Promise
   let previousStatus: TaskStatus | null = null;
 
   if (id === null) {
+    // Time already spent makes a To Do task In Progress.
+    const status: TaskStatus = v.actual > 0 && v.status === "todo" ? "in_progress" : v.status;
     // New tasks go to the end of their column.
     const { data: last } = await supabase
       .from("tasks")
       .select("sort_order")
-      .eq("status", v.status)
+      .eq("status", status)
       .order("sort_order", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -63,14 +78,28 @@ export async function saveTask(id: string | null, input: TaskFormInput): Promise
       .from("tasks")
       .insert({
         ...fields,
-        status: v.status,
-        completed_at: v.status === "done" ? new Date().toISOString() : null,
+        status,
+        completed_at: status === "done" ? new Date().toISOString() : null,
         sort_order: (last?.sort_order ?? -1) + 1,
       })
       .select("id")
       .single();
     if (error) return fromDbError(error, "Couldn't add the task.");
     taskId = data.id;
+
+    if (v.actual > 0) {
+      const { start, end } = defaultSessionRange(v.plannedDate, v.actual);
+      const { error: sessionError } = await supabase.from("time_sessions").insert({
+        task_id: taskId,
+        started_at: start.toISOString(),
+        ended_at: end.toISOString(),
+        source: "manual",
+      });
+      if (sessionError) {
+        refresh();
+        return fromDbError(sessionError, "The task was added, but its actual time couldn't be saved.");
+      }
+    }
   } else {
     const { data: current, error: readError } = await supabase.from("tasks").select("status").eq("id", id).single();
     if (readError) return fromDbError(readError, "Couldn't find the task.");

@@ -8,7 +8,9 @@ import { formatDate } from "@/lib/dates";
 import { formatMinutes, formatMinutesLong } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Weeks start on Friday. */
+const WEEKDAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
+const FIRST_WEEKDAY = 5; // getUTCDay() of Friday
 
 /** Five steps of one hue (the accent): more hours, deeper color. */
 const LEVELS = [
@@ -25,13 +27,13 @@ function levelFor(seconds: number) {
   return level;
 }
 
-/** The month view: summary tiles and a Monday-first grid of days. */
+/** The month view: summary tiles and a Friday-first grid of days. */
 export function MonthCalendarView({ cal, today }: { cal: MonthCalendar; today: string }) {
   const thisMonth = today.slice(0, 7);
   const month = cal.month;
 
-  // Monday-first grid: blanks before the 1st and after the last day.
-  const lead = (new Date(`${cal.firstDay}T00:00:00Z`).getUTCDay() + 6) % 7;
+  // Friday-first grid: blanks before the 1st and after the last day.
+  const lead = (new Date(`${cal.firstDay}T00:00:00Z`).getUTCDay() - FIRST_WEEKDAY + 7) % 7;
   const trail = (7 - ((lead + cal.days.length) % 7)) % 7;
   const average = cal.elapsedDays ? cal.totalActualSeconds / cal.elapsedDays : 0;
   const planRatio = cal.totalPlannedMinutes ? cal.totalActualSeconds / 60 / cal.totalPlannedMinutes : null;
@@ -111,21 +113,16 @@ export function MonthCalendarView({ cal, today }: { cal: MonthCalendar; today: s
           {Array.from({ length: lead }, (_, i) => (
             <div key={`lead-${i}`} aria-hidden="true" />
           ))}
-          {cal.days.map((day) => (
-            <DayCell key={day.date} day={day} today={today} />
+          {cal.days.map((day, i) => (
+            <DayCell key={day.date} day={day} today={today} index={lead + i} />
           ))}
           {Array.from({ length: trail }, (_, i) => (
             <div key={`trail-${i}`} aria-hidden="true" />
           ))}
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
-          <span className="mr-auto inline-flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <ActualIcon className="size-3.5 text-primary" aria-hidden="true" /> Actual
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <EstimateIcon className="size-3.5" aria-hidden="true" /> Planned
-            </span>
+          <span className="mr-auto inline-flex items-center gap-1">
+            <ActualIcon className="size-3.5 text-primary" aria-hidden="true" /> Actual time spent
           </span>
           <span>Less</span>
           {LEVELS.map((l) => (
@@ -141,73 +138,44 @@ export function MonthCalendarView({ cal, today }: { cal: MonthCalendar; today: s
   );
 }
 
-function DayCell({ day, today }: { day: CalendarDay; today: string }) {
+/** One day: its date and the actual time spent, nothing else. */
+function DayCell({ day, today, index }: { day: CalendarDay; today: string; index: number }) {
   const isToday = day.date === today;
   const isFuture = day.date > today;
   const level = levelFor(day.actualSeconds);
   const hasTime = day.actualSeconds >= 60;
-  const over = day.plannedMinutes > 0 && day.actualSeconds / 60 > day.plannedMinutes;
-  const progress = day.plannedMinutes ? Math.min(1, day.actualSeconds / 60 / day.plannedMinutes) : 0;
-  const label = `${formatDate(day.date, "EEEE d MMMM")}: ${hasTime ? formatMinutesLong(day.actualSeconds / 60) : "no time"} tracked${
-    day.plannedMinutes ? ` of ${formatMinutesLong(day.plannedMinutes)} planned` : ""
-  }${day.tasksPlanned ? `, ${day.tasksDone} of ${day.tasksPlanned} tasks done` : ""}`;
+  const label = `${formatDate(day.date, "EEEE d MMMM")}: ${hasTime ? formatMinutesLong(day.actualSeconds / 60) : "no time"} spent`;
 
   return (
     <Link
       href={day.date === today ? "/" : `/?date=${day.date}`}
       aria-label={label}
       title={label}
+      style={{ "--i": index } as React.CSSProperties}
       className={cn(
-        "group relative flex aspect-square flex-col rounded-xl border border-border/60 p-1.5 transition-all outline-none sm:aspect-auto sm:min-h-28 sm:rounded-2xl sm:p-2.5",
-        "hover:-translate-y-px hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        "enter-pop group relative flex aspect-square flex-col rounded-xl border border-border/60 p-1.5 transition-all duration-200 outline-none sm:aspect-auto sm:min-h-24 sm:rounded-2xl sm:p-2.5",
+        "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50",
         level.className,
-        isFuture && !day.tasksPlanned && "opacity-55",
+        isFuture && "opacity-50",
         isToday && "border-primary/60 ring-2 ring-primary/25",
       )}
     >
-      <div className="flex items-center justify-between">
-        <span
-          className={cn(
-            "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums sm:size-7 sm:text-sm",
-            isToday ? "bg-primary text-primary-foreground" : "text-foreground",
-          )}
-        >
-          {Number(day.date.slice(8))}
-        </span>
-        {day.tasksPlanned > 0 && (
-          <span className="hidden text-[11px] text-muted-foreground tabular-nums sm:inline" title="Tasks done / planned">
-            {day.tasksDone}/{day.tasksPlanned}
-          </span>
+      <span
+        className={cn(
+          "flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors sm:size-7 sm:text-sm",
+          isToday ? "bg-primary text-primary-foreground shadow-sm shadow-primary/40" : "text-foreground group-hover:bg-primary/10",
         )}
-      </div>
+      >
+        {Number(day.date.slice(8))}
+      </span>
 
-      <div className="mt-auto">
-        {hasTime ? (
-          <>
-            <p className="flex items-center justify-center gap-1 text-[11px] leading-none font-semibold tabular-nums sm:justify-start sm:text-base">
-              <ActualIcon className="hidden size-4 shrink-0 text-primary sm:block" aria-hidden="true" />
-              <span className="sm:hidden">{(day.actualSeconds / 3600).toFixed(1)}h</span>
-              <span className="hidden sm:inline">{formatMinutesLong(day.actualSeconds / 60)}</span>
-            </p>
-            {day.plannedMinutes > 0 && (
-              <p className="mt-1 hidden items-center gap-1 text-[11px] text-muted-foreground tabular-nums sm:flex">
-                <EstimateIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                {formatMinutesLong(day.plannedMinutes)}
-              </p>
-            )}
-          </>
-        ) : day.plannedMinutes > 0 ? (
-          <p className="hidden items-center gap-1 text-[11px] text-muted-foreground tabular-nums sm:flex">
-            <EstimateIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            {formatMinutesLong(day.plannedMinutes)} planned
-          </p>
-        ) : null}
-        {day.plannedMinutes > 0 && (
-          <div className="mt-1.5 hidden h-1 overflow-hidden rounded-full bg-foreground/10 sm:block" aria-hidden="true">
-            <div className={cn("h-full rounded-full", over ? "bg-status-over" : "bg-primary")} style={{ width: `${progress * 100}%` }} />
-          </div>
-        )}
-      </div>
+      {hasTime && (
+        <p className="mt-auto flex items-center justify-center gap-1 text-[11px] leading-none font-semibold tabular-nums sm:justify-start sm:text-base">
+          <ActualIcon className="hidden size-4 shrink-0 text-primary transition-transform group-hover:scale-110 sm:block" aria-hidden="true" />
+          <span className="sm:hidden">{(day.actualSeconds / 3600).toFixed(1)}h</span>
+          <span className="hidden sm:inline">{formatMinutesLong(day.actualSeconds / 60)}</span>
+        </p>
+      )}
     </Link>
   );
 }
@@ -230,8 +198,8 @@ function Tile({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border bg-card p-4 shadow-xs",
-        featured && "border-primary/25 bg-gradient-to-br from-primary/[0.09] via-card to-card",
+        "lift relative overflow-hidden rounded-2xl border bg-card p-4 shadow-xs",
+        featured && "sheen border-primary/25 bg-gradient-to-br from-primary/[0.09] via-card to-card",
       )}
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">

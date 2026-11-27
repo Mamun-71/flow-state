@@ -85,7 +85,7 @@ function Tile({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-4" title={title}>
+    <div className="lift rounded-2xl border bg-card p-4" title={title}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
         {value}

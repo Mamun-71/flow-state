@@ -163,3 +163,16 @@ export function TasksIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Jobs: a briefcase with a check on the clasp. */
+export function JobsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="7" width="18" height="13" rx="3" {...tint} />
+      <rect x="3" y="7" width="18" height="13" rx="3" />
+      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
+      <path d="M3 12.5h18" />
+      <path d="m10 14.5 1.5 1.5 3-3" />
+    </Icon>
+  );
+}

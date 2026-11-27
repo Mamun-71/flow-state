@@ -1,12 +1,12 @@
 "use client";
 
-import type { FieldErrors, UseFormRegister } from "react-hook-form";
-import { Input } from "@/components/ui/input";
+import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CategoryWithSubs } from "@/lib/data";
-import type { TaskFormInput } from "@/lib/validation";
+import type { TaskFormInput, TaskFormValues } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 type FieldProps = {
@@ -83,12 +83,23 @@ export function SubcategorySelect({
   );
 }
 
-export function DateInput({ register, errors, idPrefix, className }: FieldProps & { className?: string }) {
+export function DateInput({
+  control,
+  errors,
+  idPrefix,
+  className,
+}: Omit<FieldProps, "register"> & { control: Control<TaskFormInput, unknown, TaskFormValues>; className?: string }) {
   const id = `${idPrefix}-date`;
   return (
     <div className={cn("grid gap-1.5", className)}>
       <Label htmlFor={id}>Planned for</Label>
-      <Input id={id} type="date" className="h-10" aria-invalid={Boolean(errors.plannedDate)} {...register("plannedDate")} />
+      <Controller
+        control={control}
+        name="plannedDate"
+        render={({ field }) => (
+          <DatePicker id={id} value={field.value} onChange={field.onChange} invalid={Boolean(errors.plannedDate)} />
+        )}
+      />
       <FieldError message={errors.plannedDate?.message} />
     </div>
   );

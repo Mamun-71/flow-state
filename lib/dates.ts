@@ -61,10 +61,10 @@ export function formatDate(dateStr: string, pattern = "d MMM yyyy"): string {
   return formatInTimeZone(dayStart(dateStr), TZ, pattern);
 }
 
-/** Monday of the week containing dateStr. */
+/** Friday (the first day of the week) of the week containing dateStr. */
 export function weekStart(dateStr: string): string {
   const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay(); // 0 = Sunday
-  return addDays(dateStr, -((dow + 6) % 7));
+  return addDays(dateStr, -((dow + 2) % 7));
 }
 
 export const PERIODS = [3, 7, 15, 30, 90, 180, 365] as const;

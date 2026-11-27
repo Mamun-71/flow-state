@@ -8,6 +8,7 @@ import { useElapsed } from "@/hooks/use-elapsed";
 import { useNow } from "@/components/timer-provider";
 import { ActualIcon, EstimateIcon, TodayIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { TZ, addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import { formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -69,15 +70,12 @@ export function DayHeader({ date, today, trackedSeconds, runningSince, runningCo
                 Back to today
               </Link>
             )}
-            <label>
-              <span className="sr-only">Pick a date</span>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => e.target.value && router.push(hrefFor(e.target.value))}
-                className="h-9 rounded-xl border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-              />
-            </label>
+            <DatePicker
+              value={date}
+              onChange={(d) => router.push(hrefFor(d))}
+              size="sm"
+              className="w-auto min-w-48"
+            />
           </div>
         </div>
       </div>
@@ -95,7 +93,7 @@ function ProgressSummary({ trackedMinutes, plannedMinutes }: { trackedMinutes: n
   const circumference = 2 * Math.PI * r;
 
   return (
-    <div className="flex items-center gap-5 rounded-3xl border bg-gradient-to-br from-card via-card to-primary/[0.06] p-4 pr-6 shadow-sm lg:min-w-80">
+    <div className="sheen flex items-center gap-5 rounded-3xl border bg-gradient-to-br from-card via-card to-primary/[0.08] p-4 pr-6 shadow-sm transition-shadow duration-300 hover:shadow-md lg:min-w-80">
       <div className="relative shrink-0">
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
@@ -108,7 +106,8 @@ function ProgressSummary({ trackedMinutes, plannedMinutes }: { trackedMinutes: n
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={circumference * (1 - Math.min(1, ratio))}
-            className={cn("transition-[stroke-dashoffset] duration-700 ease-out", over ? "stroke-status-over" : "stroke-status-progress")}
+            style={{ "--ring-full": circumference } as React.CSSProperties}
+            className={cn("ring-draw transition-[stroke-dashoffset] duration-700 ease-out", over ? "stroke-status-over" : "stroke-status-progress")}
           />
         </svg>
         <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">

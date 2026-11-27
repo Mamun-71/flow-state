@@ -114,6 +114,8 @@ function TaskForm({
       status: task?.status ?? "todo",
       estimateHours: task ? estimate.h : "",
       estimateMinutes: task ? estimate.m : "",
+      actualHours: "",
+      actualMinutes: "",
     },
   });
   const categoryId = useWatch({ control, name: "categoryId" });
@@ -159,6 +161,7 @@ function TaskForm({
 
   const fieldProps = { register, errors, idPrefix: "task" };
   const estimateError = errors.estimateHours?.message ?? errors.estimateMinutes?.message;
+  const actualError = errors.actualHours?.message ?? errors.actualMinutes?.message;
 
   return (
     <form onSubmit={submit} noValidate>
@@ -227,11 +230,28 @@ function TaskForm({
             />
             <FieldError message={estimateError} />
           </div>
-          {task && <ActualTime task={task} />}
+          {task ? (
+            <ActualTime task={task} />
+          ) : (
+            <div className="grid gap-1.5">
+              <DurationInput
+                id="task-actual"
+                label="Actual time"
+                icon={<ActualIcon className="size-4" />}
+                hours={register("actualHours")}
+                minutes={register("actualMinutes")}
+                maxHours={24}
+                invalid={Boolean(actualError)}
+                accent="primary"
+                hint="Already worked on it? Saved as a session."
+              />
+              <FieldError message={actualError} />
+            </div>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateInput {...fieldProps} />
+          <DateInput control={control} errors={errors} idPrefix="task" />
         </div>
         <DescriptionInput {...fieldProps} />
 
