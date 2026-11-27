@@ -12,13 +12,16 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
 const FIRST_WEEKDAY = 5; // getUTCDay() of Friday
 
-/** Five steps of green: more hours, deeper green (light → dark). */
+/**
+ * Five steps of green (the contribution-graph scale). Light mode: more time, darker
+ * green. Dark mode: more time, brighter green. Colors live in globals.css (--heat-*).
+ */
 const LEVELS = [
   { min: 0, className: "bg-card", label: "No time" },
-  { min: 60, className: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-50", label: "Under 1h" },
-  { min: 3600, className: "border-emerald-300 bg-emerald-200 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-900 dark:text-emerald-50", label: "1–3h" },
-  { min: 3 * 3600, className: "border-emerald-500 bg-emerald-400 text-emerald-950 dark:border-emerald-600 dark:bg-emerald-700 dark:text-white", label: "3–5h" },
-  { min: 5 * 3600, className: "border-emerald-700 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-emerald-950", label: "5h+" },
+  { min: 60, className: "border-black/5 bg-heat-1 text-heat-1-foreground dark:border-white/5", label: "Under 1h" },
+  { min: 3600, className: "border-black/5 bg-heat-2 text-heat-2-foreground dark:border-white/5", label: "1–3h" },
+  { min: 3 * 3600, className: "border-black/5 bg-heat-3 text-heat-3-foreground dark:border-white/10", label: "3–5h" },
+  { min: 5 * 3600, className: "border-black/10 bg-heat-4 text-heat-4-foreground dark:border-white/15 dark:shadow-[0_0_18px_-6px_var(--heat-4)]", label: "5h+" },
 ];
 
 function levelFor(seconds: number) {
@@ -122,7 +125,7 @@ export function MonthCalendarView({ cal, today }: { cal: MonthCalendar; today: s
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
           <span className="mr-auto inline-flex items-center gap-1">
-            <ActualIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> Actual time spent
+            <ActualIcon className="size-3.5 text-heat-3" aria-hidden="true" /> Actual time spent
           </span>
           <span>Less</span>
           {LEVELS.map((l) => (
@@ -154,7 +157,7 @@ function DayCell({ day, today, index }: { day: CalendarDay; today: string; index
       style={{ "--i": index } as React.CSSProperties}
       className={cn(
         "enter-pop group relative flex aspect-square flex-col rounded-xl border border-border/60 p-1.5 transition-all duration-200 outline-none sm:aspect-auto sm:min-h-24 sm:rounded-2xl sm:p-2.5",
-        "hover:-translate-y-0.5 hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-500/20 focus-visible:ring-3 focus-visible:ring-ring/50",
+        "hover:-translate-y-0.5 hover:border-heat-3 hover:shadow-lg hover:shadow-heat-3/25 focus-visible:ring-3 focus-visible:ring-ring/50",
         level.className,
         isFuture && "opacity-50",
         isToday && "border-primary/60 ring-2 ring-primary/25",

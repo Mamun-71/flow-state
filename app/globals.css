@@ -43,6 +43,14 @@
   --color-status-progress: var(--status-progress);
   --color-status-done: var(--status-done);
   --color-status-over: var(--status-over);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --color-heat-1-foreground: var(--heat-1-foreground);
+  --color-heat-2-foreground: var(--heat-2-foreground);
+  --color-heat-3-foreground: var(--heat-3-foreground);
+  --color-heat-4-foreground: var(--heat-4-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -82,6 +90,16 @@
   --status-progress: var(--primary);
   --status-done: oklch(0.58 0.1 158);
   --status-over: oklch(0.72 0.15 65);
+
+  /* Calendar heat scale (contribution-graph greens): more time, darker green */
+  --heat-1: #9be9a8;
+  --heat-2: #40c463;
+  --heat-3: #30a14e;
+  --heat-4: #216e39;
+  --heat-1-foreground: #0b3d1a;
+  --heat-2-foreground: #06280f;
+  --heat-3-foreground: #04200c;
+  --heat-4-foreground: #ffffff;
 
   --chart-1: var(--primary);
   --chart-2: oklch(0.62 0.02 262);
@@ -125,6 +143,16 @@
   --status-progress: var(--primary);
   --status-done: oklch(0.72 0.1 158);
   --status-over: oklch(0.8 0.14 72);
+
+  /* In the dark, more time glows brighter: deep forest → neon green */
+  --heat-1: #0e4429;
+  --heat-2: #006d32;
+  --heat-3: #26a641;
+  --heat-4: #39d353;
+  --heat-1-foreground: #c6f6d0;
+  --heat-2-foreground: #ffffff;
+  --heat-3-foreground: #04200c;
+  --heat-4-foreground: #04200c;
 
   --chart-1: var(--primary);
   --chart-2: oklch(0.6 0.02 262);
