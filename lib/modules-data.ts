@@ -1,0 +1,35 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/data";
+import type { Note, Todo } from "@/lib/database.types";
+
+/** The new module tables don't exist yet (supabase/008_money_todo_notes.sql not run). */
+export function missingTable(error: { code?: string } | null) {
+  return error?.code === "PGRST205" || error?.code === "42P01";
+}
+
+export type Ready<T> = { ready: false } | ({ ready: true } & T);
+
+/** Every to-do (personal scale), open ones first by due date. */
+export async function getTodos(): Promise<Ready<{ todos: Todo[] }>> {
+  const supabase = await createClient();
+  const probe = await supabase.from("todos").select("id").limit(1);
+  if (missingTable(probe.error)) return { ready: false };
+  if (probe.error) throw probe.error;
+  const todos = await readAll<Todo>((a, b) =>
+    supabase.from("todos").select("*").order("created_at", { ascending: false }).range(a, b),
+  );
+  return { ready: true, todos };
+}
+
+/** Every note, newest day first (the editor loads the body from here too). */
+export async function getNotes(): Promise<Ready<{ notes: Note[] }>> {
+  const supabase = await createClient();
+  const probe = await supabase.from("notes").select("id").limit(1);
+  if (missingTable(probe.error)) return { ready: false };
+  if (probe.error) throw probe.error;
+  const notes = await readAll<Note>((a, b) =>
+    supabase.from("notes").select("*").order("day", { ascending: false }).order("updated_at", { ascending: false }).range(a, b),
+  );
+  return { ready: true, notes };
+}

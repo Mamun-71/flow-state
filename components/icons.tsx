@@ -189,3 +189,49 @@ export function HabitsIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Study: an open book with a bookmark. */
+export function StudyIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5Z" {...tint} />
+      <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5ZM12 6.5v13" />
+      <path d="M15.5 5.2v4.3l1.5-1 1.5 1V5" />
+    </Icon>
+  );
+}
+
+/** Money: a wallet with a coin. */
+export function MoneyIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="6.5" width="18" height="13" rx="3.5" {...tint} />
+      <path d="M17 6.5V5a1.5 1.5 0 0 0-1.9-1.4L5.2 6.3" />
+      <rect x="3" y="6.5" width="18" height="13" rx="3.5" />
+      <path d="M21 11h-3.5a2 2 0 0 0 0 4H21" />
+      <circle cx="17.6" cy="13" r=".6" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** To-Do: a checklist with a flag. */
+export function TodoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" {...tint} />
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path d="m7.5 9 1.5 1.5 2.5-3M13.5 9h3M7.5 15l1.5 1.5 2.5-3M13.5 15h3" />
+    </Icon>
+  );
+}
+
+/** Notes: a page with a folded corner and a pen stroke. */
+export function NotesIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h8.5l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5Z" {...tint} />
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h8.5l4 4v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5Z" />
+      <path d="M15 3v4h4M8.5 11h7M8.5 14.5h7M8.5 18h4" />
+    </Icon>
+  );
+}

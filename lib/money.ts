@@ -1,0 +1,149 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/data";
+import { missingTable } from "@/lib/modules-data";
+import { addDays, diffDays } from "@/lib/dates";
+import { monthBounds, shiftMonth } from "@/lib/money-rules";
+import type { MoneyAccount, MoneyBudget, MoneyCategory, MoneyEntry } from "@/lib/database.types";
+
+export type AccountView = MoneyAccount & { balance: number };
+export type CategoryTotal = { id: string | null; name: string; color: string | null; poisha: number; share: number; budget: number | null };
+
+export type MoneyData =
+  | { ready: false }
+  | {
+      ready: true;
+      month: string;
+      accounts: AccountView[];
+      categories: MoneyCategory[];
+      budgets: MoneyBudget[];
+      /** Entries in the month, newest first. */
+      entries: MoneyEntry[];
+      totalBalance: number;
+      income: number;
+      expense: number;
+      fees: number;
+      net: number;
+      lastMonthExpense: number;
+      /** Spending per day of the month (expenses + transfer fees). */
+      daily: { day: string; poisha: number }[];
+      byCategory: CategoryTotal[];
+      incomeByCategory: CategoryTotal[];
+      spentToday: number;
+    };
+
+type Slim = Pick<MoneyEntry, "kind" | "amount_poisha" | "fee_poisha" | "account_id" | "to_account_id" | "day">;
+
+export async function getMoney(month: string, today: string): Promise<MoneyData> {
+  const supabase = await createClient();
+  const probe = await supabase.from("money_accounts").select("id").limit(1);
+  if (missingTable(probe.error)) return { ready: false };
+  if (probe.error) throw probe.error;
+
+  const { first, next } = monthBounds(month);
+  const prev = monthBounds(shiftMonth(month, -1));
+  const [accountsRes, categoriesRes, budgetsRes, monthEntries, allSlim] = await Promise.all([
+    supabase.from("money_accounts").select("*").order("sort_order").order("created_at"),
+    supabase.from("money_categories").select("*").order("name"),
+    supabase.from("money_budgets").select("*"),
+    readAll<MoneyEntry>((a, b) =>
+      supabase.from("money_entries").select("*").gte("day", first).lt("day", next).order("day", { ascending: false }).order("created_at", { ascending: false }).range(a, b),
+    ),
+    readAll<Slim>((a, b) =>
+      supabase.from("money_entries").select("kind, amount_poisha, fee_poisha, account_id, to_account_id, day").order("id").range(a, b),
+    ),
+  ]);
+  for (const r of [accountsRes, categoriesRes, budgetsRes]) if (r.error) throw r.error;
+  const accounts = accountsRes.data!;
+  const categories = categoriesRes.data!;
+  const budgets = budgetsRes.data!;
+
+  // Balances: opening + income − expense − transfers out − fees + transfers in.
+  const delta = new Map<string, number>();
+  const add = (id: string, v: number) => delta.set(id, (delta.get(id) ?? 0) + v);
+  let lastMonthExpense = 0;
+  for (const e of allSlim) {
+    if (e.kind === "income") add(e.account_id, e.amount_poisha);
+    else if (e.kind === "expense") add(e.account_id, -e.amount_poisha);
+    else {
+      add(e.account_id, -e.amount_poisha - e.fee_poisha);
+      if (e.to_account_id) add(e.to_account_id, e.amount_poisha);
+    }
+    if (e.day >= prev.first && e.day < prev.next) {
+      if (e.kind === "expense") lastMonthExpense += e.amount_poisha;
+      else if (e.kind === "transfer") lastMonthExpense += e.fee_poisha;
+    }
+  }
+  const accountViews: AccountView[] = accounts.map((a) => ({ ...a, balance: a.opening_poisha + (delta.get(a.id) ?? 0) }));
+
+  let income = 0;
+  let expense = 0;
+  let fees = 0;
+  let spentToday = 0;
+  const perDay = new Map<string, number>();
+  const perCat = new Map<string | null, number>();
+  const perIncomeCat = new Map<string | null, number>();
+  for (const e of monthEntries) {
+    if (e.kind === "income") {
+      income += e.amount_poisha;
+      perIncomeCat.set(e.category_id, (perIncomeCat.get(e.category_id) ?? 0) + e.amount_poisha);
+      continue;
+    }
+    const spent = e.kind === "expense" ? e.amount_poisha : e.fee_poisha;
+    if (!spent) continue;
+    if (e.kind === "expense") {
+      expense += spent;
+      perCat.set(e.category_id, (perCat.get(e.category_id) ?? 0) + spent);
+    } else fees += spent;
+    perDay.set(e.day, (perDay.get(e.day) ?? 0) + spent);
+    if (e.day === today) spentToday += spent;
+  }
+
+  const days = Math.max(1, diffDays(next, first));
+  const daily = Array.from({ length: days }, (_, i) => {
+    const day = addDays(first, i);
+    return { day, poisha: perDay.get(day) ?? 0 };
+  });
+
+  const catMeta = new Map(categories.map((c) => [c.id, c]));
+  const budgetOf = new Map(budgets.map((b) => [b.category_id, b.limit_poisha]));
+  const toTotals = (m: Map<string | null, number>, total: number): CategoryTotal[] =>
+    [...m.entries()]
+      .map(([id, poisha]) => ({
+        id,
+        name: id ? (catMeta.get(id)?.name ?? "Unknown") : "Uncategorised",
+        color: id ? (catMeta.get(id)?.color ?? null) : null,
+        poisha,
+        share: total ? poisha / total : 0,
+        budget: id ? (budgetOf.get(id) ?? null) : null,
+      }))
+      .sort((a, b) => b.poisha - a.poisha);
+
+  // Budgeted categories with nothing spent yet still show their budget.
+  const byCategory = toTotals(perCat, expense);
+  for (const b of budgets) {
+    if (!byCategory.some((c) => c.id === b.category_id)) {
+      const c = catMeta.get(b.category_id);
+      if (c) byCategory.push({ id: c.id, name: c.name, color: c.color, poisha: 0, share: 0, budget: b.limit_poisha });
+    }
+  }
+
+  return {
+    ready: true,
+    month,
+    accounts: accountViews,
+    categories,
+    budgets,
+    entries: monthEntries,
+    totalBalance: accountViews.filter((a) => !a.archived_at).reduce((s, a) => s + a.balance, 0),
+    income,
+    expense,
+    fees,
+    net: income - expense - fees,
+    lastMonthExpense,
+    daily,
+    byCategory,
+    incomeByCategory: toTotals(perIncomeCat, income),
+    spentToday,
+  };
+}

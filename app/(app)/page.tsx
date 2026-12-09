@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { DayHeader } from "@/components/day-header";
 import { PrepPulse } from "@/components/prep-pulse";
 import { TaskBoard } from "@/components/task-board";
-import { TodayHabits } from "@/components/today-habits";
-import { getHabitsOverview } from "@/lib/habits";
+import { YourDay } from "@/components/your-day";
+import { getDaySnapshot } from "@/lib/snapshot";
 import { getAllTime, getCategories, getDayBoard } from "@/lib/data";
 import { isDateStr, secondsOnDay, todayStr } from "@/lib/dates";
 import { getPrepPulse } from "@/lib/pulse";
@@ -16,12 +16,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const date = isDateStr(dateParam) ? dateParam : today;
   const isToday = date === today;
 
-  const [board, categories, pulse, allTime, habits] = await Promise.all([
+  const [board, categories, pulse, allTime, snapshot] = await Promise.all([
     getDayBoard(date, isToday),
     getCategories(),
     isToday ? getPrepPulse(today) : Promise.resolve(null),
     isToday ? getAllTime() : Promise.resolve(undefined),
-    isToday ? getHabitsOverview(today) : Promise.resolve(null),
+    isToday ? getDaySnapshot(today) : Promise.resolve(null),
   ]);
 
   return (
@@ -34,8 +34,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         runningCountedSeconds={board.runningCountedSeconds}
         allTime={allTime}
       />
-      {/* Shown once Habits is set up (supabase/007_habits.sql). */}
-      {habits?.ready && <TodayHabits habits={habits.active} today={today} />}
+      {/* Your day across modules (each tile appears once its module is set up). */}
+      {snapshot && <YourDay snap={snapshot} />}
       {pulse && (
         <PrepPulse
           pulse={pulse}

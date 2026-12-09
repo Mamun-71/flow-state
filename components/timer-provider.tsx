@@ -43,10 +43,36 @@ export function TimerProvider({
   serverNow: number;
   children: React.ReactNode;
 }) {
-  // The browser only animates the seconds; the server's clock is the source of truth,
-  // so correct for a phone clock that is off.
-  const [offset] = useState(() => serverNow - Date.now());
+  // The server's clock is the source of truth; the browser only animates the seconds.
+  // `offset` = server clock − device clock. It starts at 0 (phones keep their clock
+  // synced), is then measured with a round trip to /api/time, and is corrected if a
+  // session ever appears to start in the future. (Comparing the page's render time with
+  // its load time is NOT used: a slow load would make the clock lag by that many
+  // seconds and freeze a just-started timer at 0:00.)
+  const [offset, setOffset] = useState(0);
   const [tick, setTick] = useState(serverNow);
+
+  useEffect(() => {
+    let cancelled = false;
+    const measure = async () => {
+      try {
+        const sent = Date.now();
+        const res = await fetch("/api/time", { cache: "no-store" });
+        const received = Date.now();
+        const { now } = (await res.json()) as { now: number };
+        // Ignore slow answers: the round trip makes them imprecise.
+        if (!cancelled && received - sent < 3000) setOffset(Math.round(now - (sent + received) / 2));
+      } catch {
+        // Offline: keep the device clock.
+      }
+    };
+    void measure();
+    const id = setInterval(measure, 10 * 60 * 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
   const [docked, setDocked] = useState(false);
 
   const [view, update] = useOptimistic<TimerView, (prev: TimerView) => TimerView>(
@@ -65,6 +91,12 @@ export function TimerProvider({
 
     const tickAndSchedule = () => {
       const nowMs = Date.now() + offset;
+      // A session can't start in the future: if it seems to, our clock is behind. Fix it
+      // now instead of showing 0:00 until real time catches up.
+      if (startMs - nowMs > 500) {
+        setOffset((o) => o + (startMs - nowMs));
+        return; // the effect re-runs with the corrected offset
+      }
       setTick(nowMs);
       const intoSecond = (((nowMs - startMs) % 1000) + 1000) % 1000;
       // Fire just after the next whole second of elapsed time.

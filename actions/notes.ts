@@ -1,0 +1,45 @@
+"use server";
+
+import { z } from "zod";
+import { requireUser } from "@/lib/supabase/server";
+import { fail, fromDbError, fromZodError, type ActionResult } from "@/lib/action-result";
+import { dateSchema, idSchema } from "@/lib/validation";
+import type { Note } from "@/lib/database.types";
+
+// Notes save as you type, so these actions don't refresh the page: the editor keeps
+// its own copy of the list and updates it from what the server returns.
+
+export async function createNote(day: string): Promise<ActionResult<Note>> {
+  if (!dateSchema.safeParse(day).success) return fail("Pick a date");
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("notes").insert({ day }).select("*").single();
+  if (error) return fromDbError(error, "Couldn't create the note.");
+  return { ok: true, data };
+}
+
+const noteSchema = z.object({
+  day: dateSchema,
+  title: z.string().max(200, "Up to 200 characters"),
+  body: z.string().max(50000, "This note is too long"),
+  mood: z.number().int().min(1).max(5).nullable(),
+  pinned: z.boolean(),
+});
+export type NoteInput = z.input<typeof noteSchema>;
+
+export async function saveNote(id: string, input: NoteInput): Promise<ActionResult<Note>> {
+  if (!idSchema.safeParse(id).success) return fail("Invalid note");
+  const parsed = noteSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("notes").update(parsed.data).eq("id", id).select("*").single();
+  if (error) return fromDbError(error, "Couldn't save the note.");
+  return { ok: true, data };
+}
+
+export async function deleteNote(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return fail("Invalid note");
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("notes").delete().eq("id", id);
+  if (error) return fromDbError(error, "Couldn't delete the note.");
+  return { ok: true };
+}

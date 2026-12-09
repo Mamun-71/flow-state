@@ -1,4 +1,4 @@
-import { AppHeader, BottomNav } from "@/components/app-nav";
+import { AppShell } from "@/components/app-shell";
 import { TimerBar } from "@/components/timer-bar";
 import { TimerProvider } from "@/components/timer-provider";
 import { getCurrentProfile, getTimerState } from "@/lib/data";
@@ -10,10 +10,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <TimerProvider running={running} serverNow={serverNow}>
-      <AppHeader isAdmin={isAdmin} name={name} />
-      <TimerBar />
-      <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-44 md:px-6 md:pt-10 md:pb-20">{children}</main>
-      <BottomNav isAdmin={isAdmin} />
+      <AppShell isAdmin={isAdmin} name={name} timer={<TimerBar />}>
+        {children}
+      </AppShell>
     </TimerProvider>
   );
 }

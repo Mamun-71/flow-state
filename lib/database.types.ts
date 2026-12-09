@@ -6,6 +6,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type UserRole = "user" | "super_admin";
 export type HabitKind = "prayer" | "do" | "avoid";
+export type MoneyAccountKind = "cash" | "mfs" | "bank" | "card" | "savings";
+export type MoneyEntryKind = "income" | "expense" | "transfer";
 export type HabitStatus = "kept" | "partial" | "missed" | "rest";
 
 export type AdminUserRow = {
@@ -120,6 +122,112 @@ export type Database = {
             referencedColumns: ["id", "category_id"];
           },
         ];
+      };
+      money_accounts: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          kind: MoneyAccountKind;
+          opening_poisha: number;
+          color: string | null;
+          sort_order: number;
+          archived_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          name: string;
+          kind?: MoneyAccountKind;
+          opening_poisha?: number;
+          color?: string | null;
+          sort_order?: number;
+          archived_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["money_accounts"]["Insert"]>;
+        Relationships: [];
+      };
+      money_categories: {
+        Row: { id: string; user_id: string; name: string; kind: "income" | "expense"; color: string | null; created_at: string };
+        Insert: { id?: string; user_id?: string; name: string; kind: "income" | "expense"; color?: string | null };
+        Update: Partial<Database["public"]["Tables"]["money_categories"]["Insert"]>;
+        Relationships: [];
+      };
+      money_entries: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: MoneyEntryKind;
+          amount_poisha: number;
+          fee_poisha: number;
+          account_id: string;
+          to_account_id: string | null;
+          category_id: string | null;
+          day: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          kind: MoneyEntryKind;
+          amount_poisha: number;
+          fee_poisha?: number;
+          account_id: string;
+          to_account_id?: string | null;
+          category_id?: string | null;
+          day: string;
+          note?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["money_entries"]["Insert"]>;
+        Relationships: [];
+      };
+      money_budgets: {
+        Row: { id: string; user_id: string; category_id: string; limit_poisha: number; created_at: string };
+        Insert: { id?: string; user_id?: string; category_id: string; limit_poisha: number };
+        Update: Partial<Database["public"]["Tables"]["money_budgets"]["Insert"]>;
+        Relationships: [];
+      };
+      todos: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          notes: string | null;
+          priority: number;
+          due_date: string | null;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          title: string;
+          notes?: string | null;
+          priority?: number;
+          due_date?: string | null;
+          completed_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["todos"]["Insert"]>;
+        Relationships: [];
+      };
+      notes: {
+        Row: {
+          id: string;
+          user_id: string;
+          day: string;
+          title: string;
+          body: string;
+          mood: number | null;
+          pinned: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: { id?: string; user_id?: string; day: string; title?: string; body?: string; mood?: number | null; pinned?: boolean };
+        Update: Partial<Database["public"]["Tables"]["notes"]["Insert"]>;
+        Relationships: [];
       };
       habits: {
         Row: {
@@ -299,3 +407,9 @@ export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type JobApplication = Database["public"]["Tables"]["job_applications"]["Row"];
 export type Habit = Database["public"]["Tables"]["habits"]["Row"];
 export type HabitLog = Database["public"]["Tables"]["habit_logs"]["Row"];
+export type MoneyAccount = Database["public"]["Tables"]["money_accounts"]["Row"];
+export type MoneyCategory = Database["public"]["Tables"]["money_categories"]["Row"];
+export type MoneyEntry = Database["public"]["Tables"]["money_entries"]["Row"];
+export type MoneyBudget = Database["public"]["Tables"]["money_budgets"]["Row"];
+export type Todo = Database["public"]["Tables"]["todos"]["Row"];
+export type Note = Database["public"]["Tables"]["notes"]["Row"];

@@ -56,6 +56,6 @@ function redirectWithCookies(request: NextRequest, from: NextResponse, to: strin
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|api/time|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
   ],
 };
