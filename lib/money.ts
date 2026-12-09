@@ -25,8 +25,8 @@ export type MoneyData =
       fees: number;
       net: number;
       lastMonthExpense: number;
-      /** Spending per day of the month (expenses + transfer fees). */
-      daily: { day: string; poisha: number }[];
+      /** Per day of the month: spending (expenses + transfer fees) and income. */
+      daily: { day: string; poisha: number; income: number }[];
       byCategory: CategoryTotal[];
       incomeByCategory: CategoryTotal[];
       spentToday: number;
@@ -81,11 +81,13 @@ export async function getMoney(month: string, today: string): Promise<MoneyData>
   let fees = 0;
   let spentToday = 0;
   const perDay = new Map<string, number>();
+  const incomePerDay = new Map<string, number>();
   const perCat = new Map<string | null, number>();
   const perIncomeCat = new Map<string | null, number>();
   for (const e of monthEntries) {
     if (e.kind === "income") {
       income += e.amount_poisha;
+      incomePerDay.set(e.day, (incomePerDay.get(e.day) ?? 0) + e.amount_poisha);
       perIncomeCat.set(e.category_id, (perIncomeCat.get(e.category_id) ?? 0) + e.amount_poisha);
       continue;
     }
@@ -102,7 +104,7 @@ export async function getMoney(month: string, today: string): Promise<MoneyData>
   const days = Math.max(1, diffDays(next, first));
   const daily = Array.from({ length: days }, (_, i) => {
     const day = addDays(first, i);
-    return { day, poisha: perDay.get(day) ?? 0 };
+    return { day, poisha: perDay.get(day) ?? 0, income: incomePerDay.get(day) ?? 0 };
   });
 
   const catMeta = new Map(categories.map((c) => [c.id, c]));

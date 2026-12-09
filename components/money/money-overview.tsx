@@ -11,8 +11,8 @@ import { MoneyIcon } from "@/components/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatTaka } from "@/lib/money-rules";
 import { formatDate } from "@/lib/dates";
-import type { MoneyData } from "@/lib/money";
-import type { MoneyEntry } from "@/lib/database.types";
+import type { AccountView, MoneyData } from "@/lib/money";
+import type { MoneyCategory, MoneyEntry } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
@@ -80,47 +80,17 @@ export function MoneyOverview({ data, today }: { data: Data; today: string }) {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card title="Daily spending" sub={isCurrent ? `Today ${formatTaka(data.spentToday)}` : formatDate(`${data.month}-01`, "MMMM")}>
-          <DailyBars daily={data.daily} today={today} />
-        </Card>
-
-        <Card title="Where it went" sub={spent ? `${formatTaka(spent)} this month` : undefined}>
-          {data.byCategory.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No spending recorded this month.</p>
-          ) : (
-            <ul className="grid gap-3">
-              {data.byCategory.slice(0, 8).map((c) => {
-                const ratio = c.budget ? c.poisha / c.budget : null;
-                return (
-                  <li key={c.id ?? "none"} className="grid gap-1">
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color ?? "var(--muted-foreground)" }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                      <span className="font-semibold tabular-nums">{formatTaka(c.poisha)}</span>
-                      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{c.poisha ? `${Math.round(c.share * 100)}%` : ""}</span>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                      <div
-                        className={cn("h-full rounded-full transition-[width] duration-700", ratio !== null && ratio > 1 && "!bg-destructive", ratio !== null && ratio > 0.8 && ratio <= 1 && "!bg-amber-500")}
-                        style={{ width: `${Math.min(100, (ratio ?? c.share) * 100)}%`, backgroundColor: c.color ?? "var(--primary)" }}
-                      />
-                    </div>
-                    {c.budget !== null && (
-                      <p className={cn("text-xs tabular-nums", ratio! > 1 ? "text-destructive" : ratio! > 0.8 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-                        {ratio! > 1 ? `${formatTaka(c.poisha - c.budget)} over the ${formatTaka(c.budget)} budget` : `${formatTaka(c.budget - c.poisha)} left of ${formatTaka(c.budget)}`}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <Link href="/money/setup" className="mt-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-            Set budgets <ArrowRightIcon className="size-3.5" />
-          </Link>
-        </Card>
-      </div>
+      <Card title="This month, day by day" sub="Tap a day to see its entries">
+        <MoneyCalendar
+          daily={data.daily}
+          month={data.month}
+          today={today}
+          entries={data.entries}
+          accounts={accounts}
+          categories={categories}
+          onOpen={(entry) => setDialog({ entry })}
+        />
+      </Card>
 
       <Card
         title="Recent"
@@ -177,52 +147,132 @@ function Card({ title, sub, action, children }: { title: string; sub?: string; a
   );
 }
 
-/** One bar per day; today outlined; the dashed line is the month's daily average. */
-function DailyBars({ daily, today }: { daily: { day: string; poisha: number }[]; today: string }) {
-  const max = Math.max(...daily.map((d) => d.poisha), 1);
-  const spentDays = daily.filter((d) => d.day <= today);
-  const avg = spentDays.length ? spentDays.reduce((s, d) => s + d.poisha, 0) / spentDays.length : 0;
+const WEEKDAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
+const FIRST_WEEKDAY = 5; // Friday, like the study calendar
+
+/**
+ * The month as a calendar: each day shows money in (green) and money out. Tap a day to
+ * list its entries underneath.
+ */
+function MoneyCalendar({
+  daily,
+  month,
+  today,
+  entries,
+  accounts,
+  categories,
+  onOpen,
+}: {
+  daily: { day: string; poisha: number; income: number }[];
+  month: string;
+  today: string;
+  entries: MoneyEntry[];
+  accounts: Map<string, AccountView>;
+  categories: Map<string, MoneyCategory>;
+  onOpen: (entry: MoneyEntry) => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(today.startsWith(month) ? today : null);
+  const first = `${month}-01`;
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() - FIRST_WEEKDAY + 7) % 7;
+  const trail = (7 - ((lead + daily.length) % 7)) % 7;
+  const dayEntries = selected ? entries.filter((e) => e.day === selected) : [];
+  const sel = daily.find((d) => d.day === selected);
+
   return (
-    <figure>
-      <div className="relative flex h-40 items-end gap-[3px]">
-        {avg > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground/50" style={{ bottom: `${(avg / max) * 100}%` }}>
-            <span className="absolute -top-5 right-0 rounded bg-card px-1 text-[10px] text-muted-foreground tabular-nums">avg {formatTaka(Math.round(avg / 100) * 100, { compact: true })}</span>
-          </div>
-        )}
-        {daily.map((d) => (
-          <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${formatDate(d.day, "EEE d MMM")}: ${formatTaka(d.poisha)}`}>
-            <div
-              className={cn(
-                "bar-grow w-full rounded-t-[4px] transition-colors",
-                d.poisha ? "bg-primary/70 group-hover:bg-primary" : "bg-muted",
-                d.day === today && "bg-primary ring-2 ring-primary/30",
-                d.day > today && "bg-muted/50",
-              )}
-              style={{ height: d.poisha ? `${Math.max(4, (d.poisha / max) * 100)}%` : "3px" }}
-            />
+    <div className="grid gap-4">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="pb-1 text-center text-[11px] font-medium text-muted-foreground" aria-hidden="true">
+            <span className="sm:hidden">{w.charAt(0)}</span>
+            <span className="hidden sm:inline">{w}</span>
           </div>
         ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <div key={`lead-${i}`} aria-hidden="true" />
+        ))}
+        {daily.map((d) => {
+          const isToday = d.day === today;
+          const future = d.day > today;
+          const active = d.income > 0 || d.poisha > 0;
+          const isSel = d.day === selected;
+          const label = `${formatDate(d.day, "EEEE d MMMM")}: ${d.income ? `${formatTaka(d.income)} in` : "nothing in"}, ${d.poisha ? `${formatTaka(d.poisha)} out` : "nothing out"}`;
+          return (
+            <button
+              key={d.day}
+              type="button"
+              disabled={future}
+              onClick={() => setSelected(isSel ? null : d.day)}
+              aria-pressed={isSel}
+              aria-label={label}
+              title={label}
+              className={cn(
+                "flex min-h-14 flex-col items-stretch rounded-xl border border-border/60 p-1 text-left outline-none transition-colors sm:min-h-20 sm:p-2",
+                "hover:border-primary/40 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:hover:border-border/60",
+                active ? "bg-primary/[0.06]" : "bg-card",
+                isSel && "border-primary ring-2 ring-primary/25",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-5 items-center justify-center self-start rounded-full text-[11px] font-semibold tabular-nums sm:size-6 sm:text-xs",
+                  isToday && "bg-primary text-primary-foreground",
+                )}
+              >
+                {Number(d.day.slice(8))}
+              </span>
+              <span className="mt-auto grid gap-0.5 text-[10px] leading-tight font-semibold tabular-nums sm:text-xs">
+                {d.income > 0 && (
+                  <span className="truncate text-emerald-600 dark:text-emerald-400">
+                    +<span className="sm:hidden">{formatTaka(d.income, { compact: true }).slice(1)}</span>
+                    <span className="hidden sm:inline">{formatTaka(d.income)}</span>
+                  </span>
+                )}
+                {d.poisha > 0 && (
+                  <span className="truncate text-rose-600 dark:text-rose-400">
+                    −<span className="sm:hidden">{formatTaka(d.poisha, { compact: true }).slice(1)}</span>
+                    <span className="hidden sm:inline">{formatTaka(d.poisha)}</span>
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {Array.from({ length: trail }, (_, i) => (
+          <div key={`trail-${i}`} aria-hidden="true" />
+        ))}
       </div>
-      <figcaption className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
-        <span>1</span>
-        <span>{Math.ceil(daily.length / 2)}</span>
-        <span>{daily.length}</span>
-      </figcaption>
-      <details className="mt-2 text-xs">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show as table</summary>
-        <ul className="mt-2 grid max-h-48 grid-cols-2 gap-x-4 overflow-auto tabular-nums sm:grid-cols-3">
-          {daily
-            .filter((d) => d.poisha)
-            .map((d) => (
-              <li key={d.day} className="flex justify-between border-b py-1">
-                <span>{formatDate(d.day, "EEE d")}</span>
-                <span>{formatTaka(d.poisha)}</span>
-              </li>
-            ))}
-        </ul>
-      </details>
-    </figure>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" /> Income
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-rose-500" aria-hidden="true" /> Spent (expenses and fees)
+        </span>
+      </div>
+
+      {selected && (
+        <section aria-label={`Entries on ${formatDate(selected, "d MMMM")}`} className="rounded-2xl border bg-background/50 p-2 md:p-3">
+          <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 pt-1 pb-2">
+            <h3 className="text-sm font-semibold">{formatDate(selected, "EEEE, d MMMM")}</h3>
+            <span className="ml-auto text-xs tabular-nums">
+              {sel?.income ? <span className="text-emerald-600 dark:text-emerald-400">+{formatTaka(sel.income)}</span> : null}
+              {sel?.income && sel?.poisha ? <span className="text-muted-foreground"> · </span> : null}
+              {sel?.poisha ? <span className="text-rose-600 dark:text-rose-400">−{formatTaka(sel.poisha)}</span> : null}
+            </span>
+          </header>
+          {dayEntries.length === 0 ? (
+            <p className="px-2 pb-2 text-sm text-muted-foreground">Nothing recorded on this day.</p>
+          ) : (
+            <ul className="grid gap-0.5">
+              {dayEntries.map((e) => (
+                <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} onOpen={onOpen} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
 
