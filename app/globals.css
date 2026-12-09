@@ -287,6 +287,29 @@
   animation: ring-draw 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* A slow spinning arc around the stopwatch while the timer runs. */
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin-slow {
+  animation: spin-slow 2.8s linear infinite;
+}
+
+/* A soft light sweeping along the running timer's edge: "it's live". */
+@keyframes live-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.live-sweep {
+  animation: live-sweep 2.4s ease-in-out infinite;
+}
+
 /* Bars grow from their base on first paint. */
 @keyframes bar-grow {
   from {
@@ -322,6 +345,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
+  .live-sweep,
+  .spin-slow,
   .sheen::after {
     animation: none;
   }

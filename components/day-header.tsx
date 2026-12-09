@@ -6,7 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useElapsed } from "@/hooks/use-elapsed";
 import { useNow } from "@/components/timer-provider";
-import { ActualIcon, EstimateIcon, TodayIcon } from "@/components/icons";
+import { ActualIcon, TodayIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TZ, addDays, formatDate, formatDayLabel } from "@/lib/dates";
@@ -19,7 +19,6 @@ type Props = {
   trackedSeconds: number;
   runningSince: string | null;
   runningCountedSeconds: number;
-  plannedMinutes: number;
 };
 
 function greeting(hour: number) {
@@ -29,7 +28,7 @@ function greeting(hour: number) {
   return "Good evening";
 }
 
-export function DayHeader({ date, today, trackedSeconds, runningSince, runningCountedSeconds, plannedMinutes }: Props) {
+export function DayHeader({ date, today, trackedSeconds, runningSince, runningCountedSeconds }: Props) {
   const router = useRouter();
   const now = useNow();
   // Swap the server's snapshot of the running session for a live value.
@@ -79,57 +78,38 @@ export function DayHeader({ date, today, trackedSeconds, runningSince, runningCo
           </div>
         </div>
       </div>
-      <ProgressSummary trackedMinutes={tracked / 60} plannedMinutes={plannedMinutes} />
+      <ProgressSummary trackedMinutes={tracked / 60} running={Boolean(runningSince)} isToday={isToday} />
     </div>
   );
 }
 
-function ProgressSummary({ trackedMinutes, plannedMinutes }: { trackedMinutes: number; plannedMinutes: number }) {
-  const ratio = plannedMinutes > 0 ? trackedMinutes / plannedMinutes : 0;
-  const over = ratio > 1;
-  const size = 88;
-  const stroke = 9;
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-
+/**
+ * Time actually spent on this day. No "planned" here: a task's estimate covers the
+ * whole task, which can take several days, so it isn't a goal for one day.
+ */
+function ProgressSummary({ trackedMinutes, running, isToday }: { trackedMinutes: number; running: boolean; isToday: boolean }) {
   return (
-    <div className="sheen flex items-center gap-5 rounded-3xl border bg-gradient-to-br from-card via-card to-primary/[0.08] p-4 pr-6 shadow-sm transition-shadow duration-300 hover:shadow-md lg:min-w-80">
-      <div className="relative shrink-0">
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - Math.min(1, ratio))}
-            style={{ "--ring-full": circumference } as React.CSSProperties}
-            className={cn("ring-draw transition-[stroke-dashoffset] duration-700 ease-out", over ? "stroke-status-over" : "stroke-status-progress")}
-          />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">
-          {plannedMinutes > 0 ? `${Math.round(ratio * 100)}%` : "–"}
-        </span>
+    <div className="sheen flex items-center gap-4 rounded-3xl border bg-gradient-to-br from-card via-card to-primary/[0.08] p-4 pr-6 shadow-sm transition-shadow duration-300 hover:shadow-md lg:min-w-72">
+      <div className="relative flex size-16 shrink-0 items-center justify-center" aria-hidden="true">
+        <span className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-primary/15" />
+        {running && <span className="spin-slow absolute inset-0 rounded-full border-[3px] border-transparent border-t-primary border-r-primary/40" />}
+        <ActualIcon className="relative size-7 text-primary" />
       </div>
-      <dl className="grid gap-2.5">
-        <div>
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <ActualIcon className="size-3.5 text-primary" /> Actual
-          </dt>
-          <dd className={cn("text-2xl leading-tight font-semibold tracking-tight tabular-nums", over && "text-status-over")}>
-            {formatMinutes(Math.floor(trackedMinutes))}
-          </dd>
-        </div>
-        <div>
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <EstimateIcon className="size-3.5" /> Planned
-          </dt>
-          <dd className="text-sm font-medium tabular-nums">{plannedMinutes > 0 ? formatMinutes(plannedMinutes) : "Nothing yet"}</dd>
-        </div>
-      </dl>
+      <div>
+        <p className="text-xs text-muted-foreground">{isToday ? "Studied today" : "Studied this day"}</p>
+        <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">{formatMinutes(Math.floor(trackedMinutes))}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          {running ? (
+            <>
+              <span className="live-dot size-2 rounded-full bg-status-progress" /> Timer running
+            </>
+          ) : trackedMinutes >= 1 ? (
+            "All sessions, any task"
+          ) : (
+            "No time tracked yet"
+          )}
+        </p>
+      </div>
     </div>
   );
 }

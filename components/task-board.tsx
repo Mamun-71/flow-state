@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { CategoryWithSubs, TaskView } from "@/lib/data";
 import type { TaskStatus } from "@/lib/database.types";
-import { dayOf } from "@/lib/dates";
+import { dayOf, secondsToday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type Column = "todo" | "in_progress" | "done";
@@ -128,6 +128,7 @@ export function TaskBoard({
           estimated_minutes: task.estimated_minutes,
           categoryColor: task.category?.color ?? null,
           previousSeconds: previousSeconds(task),
+          todaySeconds: secondsToday(task.sessions),
         },
         () => change({ type: "patch", id: task.id, patch: { status: "in_progress", completed_at: null } }),
       ),

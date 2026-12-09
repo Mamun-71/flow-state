@@ -36,3 +36,11 @@ export const URGENCY_CLASS: Record<Urgency, { chip: string; text: string; bar: s
 export function daysUntil(date: string, today: string): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
+
+/** The job's code as shown and searched: 12 → "Job#12". */
+export function jobCode(serial: number): string {
+  return `Job#${serial}`;
+}
+
+/** Jobs shown per page. */
+export const JOBS_PAGE_SIZE = 12;

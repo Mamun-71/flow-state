@@ -183,6 +183,8 @@ export type Database = {
           exam_date: string | null;
           circular_url: string | null;
           notes: string | null;
+          /** Per-user code: Job#1, Job#2, … assigned by the database. */
+          serial: number;
           created_at: string;
           updated_at: string;
         };
@@ -199,6 +201,7 @@ export type Database = {
           exam_date?: string | null;
           circular_url?: string | null;
           notes?: string | null;
+          serial?: number;
           created_at?: string;
           updated_at?: string;
         };

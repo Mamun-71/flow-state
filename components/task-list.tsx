@@ -12,7 +12,7 @@ import { TaskDialog } from "@/components/task-dialog";
 import { buttonVariants } from "@/components/ui/button";
 import type { CategoryWithSubs, TaskPage, TaskView } from "@/lib/data";
 import type { TaskStatus } from "@/lib/database.types";
-import { diffDays, formatDate, formatDayLabel } from "@/lib/dates";
+import { diffDays, formatDate, formatDayLabel, secondsToday } from "@/lib/dates";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +92,7 @@ export function TaskList({ result, categories, today }: { result: TaskPage; cate
           estimated_minutes: task.estimated_minutes,
           categoryColor: task.category?.color ?? null,
           previousSeconds: task.trackedSeconds,
+          todaySeconds: secondsToday(task.sessions),
         },
         () => patch({ id: task.id, patch: { status: "in_progress", completed_at: null } }),
       ),

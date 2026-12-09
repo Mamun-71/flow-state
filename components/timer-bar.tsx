@@ -7,23 +7,23 @@ import { toast } from "sonner";
 import { stopTimerAt } from "@/actions/timer";
 import { useTimer } from "@/components/timer-provider";
 import { safe } from "@/lib/safe";
-import { useElapsed } from "@/hooks/use-elapsed";
+import { useElapsed, useRunningTodaySeconds } from "@/hooks/use-elapsed";
 import { useTimerActions } from "@/hooks/use-timer-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatClock, formatMinutes } from "@/lib/time";
+import { formatClock } from "@/lib/time";
 import { formatTime, fromLocalInput, toLocalInput } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 const FORGOTTEN_AFTER_SECONDS = 4 * 60 * 60;
 
 export function TimerBar() {
-  const { running } = useTimer();
+  const { running, docked } = useTimer();
 
   return (
     <AnimatePresence initial={false}>
-      {running && (
+      {running && !docked && (
         <motion.div
           key="timer-bar"
           initial={{ opacity: 0, y: 16 }}
@@ -46,7 +46,8 @@ function RunningTimerBar() {
   const { running } = useTimer();
   const { pause, complete } = useTimerActions();
   const sessionSeconds = useElapsed(running?.startedAt);
-  const total = (running?.previousSeconds ?? 0) + sessionSeconds;
+  // Today only: a task can run over several days, so earlier days don't count here.
+  const total = useRunningTodaySeconds();
   const tabTitle = running ? `${formatClock(total)} · ${running.task.title}` : null;
 
   // Show the running timer in the browser tab.
@@ -61,10 +62,6 @@ function RunningTimerBar() {
 
   if (!running) return null;
 
-  const estimateSeconds = running.task.estimated_minutes * 60;
-  const over = total > estimateSeconds;
-  const progress = Math.min(1, total / estimateSeconds);
-
   return (
     <div className="mx-auto max-w-6xl md:px-6">
       <div
@@ -78,16 +75,13 @@ function RunningTimerBar() {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{running.task.title}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
-              Since {formatTime(running.startedAt)} · estimate {formatMinutes(running.task.estimated_minutes)}
+              Since {formatTime(running.startedAt)} · today
             </p>
           </div>
           <p
-            className={cn(
-              "font-mono text-2xl font-semibold tracking-tight tabular-nums md:text-3xl",
-              over ? "text-status-over" : "text-foreground",
-            )}
+            className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums md:text-3xl"
             aria-live="off"
-            aria-label={`Elapsed ${formatClock(total)}`}
+            aria-label={`Today ${formatClock(total)}`}
           >
             {formatClock(total)}
           </p>
@@ -112,11 +106,8 @@ function RunningTimerBar() {
           </div>
         </div>
         {sessionSeconds > FORGOTTEN_AFTER_SECONDS && <ForgottenPrompt sessionId={running.sessionId} startedAt={running.startedAt} />}
-        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted" aria-hidden="true">
-          <div
-            className={cn("h-full transition-[width] duration-1000 ease-linear", over ? "bg-status-over" : "bg-status-progress")}
-            style={{ width: `${progress * 100}%` }}
-          />
+        <div className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-muted" aria-hidden="true">
+          <div className="live-sweep h-full w-1/3 bg-gradient-to-r from-transparent via-status-progress to-transparent" />
         </div>
       </div>
     </div>

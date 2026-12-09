@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, dayStart, splitByDay } from "@/lib/dates";
+import { addDays, dayStart, secondsOnDay, splitByDay, todayStr } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
 import type { AdminUserRow, Category, Profile, Subcategory, Task, TimeSession } from "@/lib/database.types";
 
@@ -22,6 +22,9 @@ export type RunningTimer = {
   task: { id: string; title: string; estimated_minutes: number; categoryColor: string | null };
   /** Seconds from the task's earlier, finished sessions. */
   previousSeconds: number;
+  /** Seconds from this task's finished sessions on `todayDate` (the timer bar shows today only). */
+  todaySeconds: number;
+  todayDate: string;
 };
 
 const TASK_SELECT = "*, category:categories(id, name, color), subcategory:subcategories(id, name)";
@@ -82,6 +85,8 @@ export async function getRunningTimer(): Promise<RunningTimer | null> {
     startedAt: running.started_at,
     task: { id: task.id, title: task.title, estimated_minutes: task.estimated_minutes, categoryColor: task.category?.color ?? null },
     previousSeconds: (previous ?? []).reduce((sum, s) => sum + sessionSeconds(s.started_at, s.ended_at), 0),
+    todaySeconds: secondsOnDay(previous ?? [], todayStr()),
+    todayDate: todayStr(),
   };
 }
 

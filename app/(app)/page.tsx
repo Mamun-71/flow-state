@@ -3,7 +3,7 @@ import { DayHeader } from "@/components/day-header";
 import { PrepPulse } from "@/components/prep-pulse";
 import { TaskBoard } from "@/components/task-board";
 import { getCategories, getDayBoard } from "@/lib/data";
-import { isDateStr, todayStr } from "@/lib/dates";
+import { isDateStr, secondsOnDay, todayStr } from "@/lib/dates";
 import { getPrepPulse } from "@/lib/pulse";
 
 export const metadata: Metadata = { title: "Today" };
@@ -28,9 +28,24 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         trackedSeconds={board.trackedSeconds}
         runningSince={board.runningSince}
         runningCountedSeconds={board.runningCountedSeconds}
-        plannedMinutes={board.plannedMinutes}
       />
-      {pulse && <PrepPulse pulse={pulse} />}
+      {pulse && (
+        <PrepPulse
+          pulse={pulse}
+          nowTasks={[...board.tasks, ...board.carriedOver]
+            .filter((t) => t.status === "in_progress")
+            .map((t) => ({
+              id: t.id,
+              title: t.title,
+              estimated_minutes: t.estimated_minutes,
+              categoryName: t.category?.name ?? null,
+              categoryColor: t.category?.color ?? null,
+              trackedSeconds: t.trackedSeconds,
+              todaySeconds: secondsOnDay(t.sessions, today),
+            }))
+            .sort((a, b) => b.todaySeconds - a.todaySeconds)}
+        />
+      )}
       <TaskBoard key={date} date={date} today={today} tasks={board.tasks} carriedOver={board.carriedOver} categories={categories} />
     </>
   );

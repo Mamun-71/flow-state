@@ -113,3 +113,20 @@ export function splitByDay(
   }
   return out;
 }
+
+/** Seconds of the finished sessions that fall on `day` (sessions crossing midnight are clipped). */
+export function secondsOnDay(sessions: { started_at: string; ended_at: string | null }[], day: string): number {
+  const from = dayStart(day);
+  const to = dayStart(addDays(day, 1));
+  let total = 0;
+  for (const s of sessions) {
+    if (!s.ended_at) continue;
+    for (const part of splitByDay(new Date(s.started_at), new Date(s.ended_at), from, to)) total += part.seconds;
+  }
+  return total;
+}
+
+/** Seconds of the finished sessions that fall on today (app time zone). */
+export function secondsToday(sessions: { started_at: string; ended_at: string | null }[]): number {
+  return secondsOnDay(sessions, todayStr());
+}

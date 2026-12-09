@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowRightIcon, ArrowDownRightIcon, ArrowUpRightIcon, CheckIcon, GraduationCapIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowDownRightIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
+import { NowCard, type NowTask } from "@/components/now-card";
 import { FlameIcon, StatsIcon } from "@/components/icons";
 import type { PrepPulse as Pulse } from "@/lib/pulse";
 import { STREAK_MIN_SECONDS } from "@/lib/pulse";
-import { JOB_STATUS_LABEL, URGENCY_CLASS, countdownLabel, urgencyOf } from "@/lib/job-meta";
 import { formatDate } from "@/lib/dates";
 import { formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -18,13 +18,13 @@ function heatBg(seconds: number) {
 }
 
 /**
- * Today's preparation at a glance: the next exam, the study streak, and this
- * week by subject. Shown above the task board on Today.
+ * Today's preparation at a glance: the task in progress (live), the study
+ * streak, and this week by subject. Shown above the task board on Today.
  */
-export function PrepPulse({ pulse }: { pulse: Pulse }) {
+export function PrepPulse({ pulse, nowTasks }: { pulse: Pulse; nowTasks: NowTask[] }) {
   return (
-    <section aria-label="Preparation overview" className="mt-6 grid gap-3 lg:grid-cols-3">
-      <ExamCard exams={pulse.exams} />
+    <section aria-label="Preparation overview" className="mt-6 grid gap-3 lg:grid-cols-3 [&>*]:min-w-0">
+      <NowCard tasks={nowTasks} index={0} />
       <StreakCard streak={pulse.streak} />
       <WeekCard week={pulse.week} />
     </section>
@@ -49,85 +49,6 @@ function CardTitle({ icon, children, action }: { icon: React.ReactNode; children
       {children}
       {action && <span className="ml-auto">{action}</span>}
     </div>
-  );
-}
-
-// ── Next exam ─────────────────────────────────────────────────
-
-function ExamCard({ exams }: { exams: Pulse["exams"] }) {
-  const [next, ...rest] = exams;
-  if (!next) {
-    return (
-      <Card index={0} className="border-dashed bg-card/60">
-        <CardTitle icon={<GraduationCapIcon className="size-4" />}>Next exam</CardTitle>
-        <p className="mt-4 font-medium">No exam date yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Add the date of your next Preli, Written or Viva to a job and a countdown appears here.
-        </p>
-        <Link
-          href="/jobs"
-          className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          Open Jobs <ArrowRightIcon className="size-4" />
-        </Link>
-      </Card>
-    );
-  }
-
-  const urgency = urgencyOf(next.daysLeft);
-  const tone = URGENCY_CLASS[urgency];
-  return (
-    <Card index={0} className="sheen border-primary/25 bg-gradient-to-br from-primary/[0.10] via-card to-card">
-      <CardTitle
-        icon={<GraduationCapIcon className="size-4" />}
-        action={
-          <Link href="/jobs" className="inline-flex items-center gap-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-            All jobs <ArrowRightIcon className="size-3.5" />
-          </Link>
-        }
-      >
-        Next exam
-      </CardTitle>
-
-      <div className="mt-4 flex items-end gap-4">
-        <div className="text-center" aria-label={`${countdownLabel(next.daysLeft)}`}>
-          {next.daysLeft === 0 ? (
-            <p className={cn("text-4xl leading-none font-bold tracking-tight", tone.text)}>Today</p>
-          ) : (
-            <>
-              <p className={cn("text-5xl leading-none font-bold tracking-tight tabular-nums", tone.text)}>{next.daysLeft}</p>
-              <p className="mt-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{next.daysLeft === 1 ? "day left" : "days left"}</p>
-            </>
-          )}
-        </div>
-        <div className="min-w-0 flex-1 pb-0.5">
-          <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold", tone.chip)}>
-            {JOB_STATUS_LABEL[next.status]} exam
-          </span>
-          <p className="mt-1 truncate font-semibold" title={next.title}>
-            {next.title}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {next.organization} · {formatDate(next.exam_date!, "EEE, d MMM")}
-          </p>
-        </div>
-      </div>
-
-      {rest.length > 0 && (
-        <ul className="mt-4 grid gap-1.5 border-t pt-3">
-          {rest.map((e) => (
-            <li key={e.id} className="flex items-center gap-2 text-xs">
-              <span className={cn("size-1.5 shrink-0 rounded-full", URGENCY_CLASS[urgencyOf(e.daysLeft)].bar)} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-medium">{JOB_STATUS_LABEL[e.status]}</span>
-                <span className="text-muted-foreground"> · {e.organization}</span>
-              </span>
-              <span className="shrink-0 text-muted-foreground tabular-nums">{countdownLabel(e.daysLeft)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
   );
 }
 

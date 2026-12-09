@@ -2,6 +2,7 @@
 
 import { createContext, use, useEffect, useOptimistic, useState } from "react";
 import type { RunningTimer } from "@/lib/data";
+import { dayOf } from "@/lib/dates";
 
 type TimerView = {
   running: RunningTimer | null;
@@ -15,6 +16,8 @@ type StartInput = {
   estimated_minutes: number;
   categoryColor: string | null;
   previousSeconds: number;
+  /** This task's finished seconds today (for the today-only timer bar). */
+  todaySeconds?: number;
 };
 
 type TimerContextValue = TimerView & {
@@ -23,6 +26,9 @@ type TimerContextValue = TimerView & {
   optimisticStop: () => void;
   /** Current time on the server's clock (ms). */
   now: () => number;
+  /** True while the Today page shows the running task inline, so the floating bar can hide. */
+  docked: boolean;
+  setDocked: (docked: boolean) => void;
 };
 
 const TimerContext = createContext<TimerContextValue | null>(null);
@@ -41,6 +47,7 @@ export function TimerProvider({
   // so correct for a phone clock that is off.
   const [offset] = useState(() => serverNow - Date.now());
   const [tick, setTick] = useState(serverNow);
+  const [docked, setDocked] = useState(false);
   const now = () => Date.now() + offset;
 
   const [view, update] = useOptimistic<TimerView, (prev: TimerView) => TimerView>(
@@ -69,6 +76,8 @@ export function TimerProvider({
   const value: TimerContextValue = {
     ...view,
     now,
+    docked,
+    setDocked,
     optimisticStop: () => update((prev) => ({ running: null, frozen: stopCurrent(prev) })),
     optimisticStart: (task) =>
       update((prev) => {
@@ -80,6 +89,8 @@ export function TimerProvider({
             sessionId: "optimistic",
             startedAt: new Date(now()).toISOString(),
             previousSeconds: task.previousSeconds + (frozen[task.id] ?? 0),
+            todaySeconds: (task.todaySeconds ?? 0) + (frozen[task.id] ?? 0),
+            todayDate: dayOf(now()),
             task: {
               id: task.id,
               title: task.title,

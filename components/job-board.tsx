@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Building2Icon,
   CalendarDaysIcon,
   CheckCircle2Icon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CircleDashedIcon,
   ExternalLinkIcon,
   GraduationCapIcon,
@@ -16,13 +20,14 @@ import {
   Trash2Icon,
   TrophyIcon,
   XCircleIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteJob, saveJob } from "@/actions/jobs";
 import { PageHeader } from "@/components/page-header";
 import { JobsIcon } from "@/components/icons";
 import { FieldError } from "@/components/task-fields";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -41,8 +46,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { JOB_GRADES, JOB_STATUSES, jobSchema, type JobFormInput, type JobFormValues } from "@/lib/validation";
 import type { JobApplication, JobResult, JobStatus } from "@/lib/database.types";
 import { diffDays, formatDate, todayStr } from "@/lib/dates";
-import { JOB_STAGES, JOB_STATUS_LABEL, URGENCY_CLASS, countdownLabel, daysUntil, urgencyOf } from "@/lib/job-meta";
-import type { JobsSetup } from "@/lib/jobs";
+import { JOBS_PAGE_SIZE, JOB_STAGES, JOB_STATUS_LABEL, URGENCY_CLASS, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
+import type { JobFilters, JobStatusFilter, JobsPage, UpcomingExam } from "@/lib/jobs";
 import { Textarea } from "@/components/ui/textarea";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
@@ -56,48 +61,42 @@ const RESULT_OPTIONS: { value: "" | JobResult; label: string; icon: typeof Check
   { value: "fail", label: "Fail", icon: XCircleIcon, active: "border-destructive/40 bg-destructive/10 text-destructive" },
 ];
 
-type Filter = "all" | JobStatus | "pass" | "fail";
+const GRADE_OPTIONS = [...JOB_GRADES.map((g) => ({ value: String(g), label: `Grade ${g}` })), { value: "none", label: "No grade" }];
 
-export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsSetup }) {
+/**
+ * The Jobs page. Filters, search and the page live in the URL (?q=&status=&grade=&page=),
+ * so the server sends one page at a time and links can be shared or bookmarked.
+ */
+export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilters }) {
+  const { jobs, summary, setup } = data;
   const needsSetup = setup === "table";
-  const today = todayStr();
+  const router = useRouter();
+  const [navigating, startNavigation] = useTransition();
   const [dialog, setDialog] = useState<{ job?: JobApplication } | null>(null);
   const [deleting, setDeleting] = useState<JobApplication | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(filters.q);
   const [pending, startTransition] = useTransition();
 
-  const stats = useMemo(() => {
-    const passed = jobs.filter((j) => j.result === "pass").length;
-    const failed = jobs.filter((j) => j.result === "fail").length;
-    return {
-      total: jobs.length,
-      active: jobs.filter((j) => j.result === null && j.status !== "not_appeared").length,
-      passed,
-      rate: passed + failed ? Math.round((passed / (passed + failed)) * 100) : null,
-    };
-  }, [jobs]);
+  const hrefFor = (next: Partial<JobFilters>) => {
+    const f = { ...filters, page: 1, ...next };
+    const params = new URLSearchParams();
+    if (f.q) params.set("q", f.q);
+    if (f.status) params.set("status", f.status);
+    if (f.grade) params.set("grade", f.grade);
+    if (f.page > 1) params.set("page", String(f.page));
+    const qs = params.toString();
+    return qs ? `/jobs?${qs}` : "/jobs";
+  };
+  const go = (next: Partial<JobFilters>) => startNavigation(() => router.replace(hrefFor(next), { scroll: false }));
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return jobs.filter((j) => {
-      if (filter === "pass" || filter === "fail") {
-        if (j.result !== filter) return false;
-      } else if (filter !== "all" && j.status !== filter) return false;
-      if (!q) return true;
-      return [j.title, j.organization, j.post_name].some((s) => s.toLowerCase().includes(q));
-    });
-  }, [jobs, filter, query]);
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: jobs.length, pass: 0, fail: 0 };
-    for (const s of JOB_STATUSES) c[s] = 0;
-    for (const j of jobs) {
-      c[j.status] += 1;
-      if (j.result) c[j.result] += 1;
-    }
-    return c;
-  }, [jobs]);
+  // Search as you type, a moment after the last key.
+  useEffect(() => {
+    const q = query.trim();
+    if (q === filters.q) return;
+    const id = setTimeout(() => startNavigation(() => router.replace(hrefFor({ q }), { scroll: false })), 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const remove = (job: JobApplication) =>
     startTransition(async () => {
@@ -108,11 +107,15 @@ export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsS
       } else toast.error(result.error);
     });
 
-  const filters: { value: Filter; label: string }[] = [
-    { value: "all", label: "All" },
-    ...JOB_STATUSES.map((s) => ({ value: s as Filter, label: STATUS_LABEL[s] })),
-    { value: "pass", label: "Passed" },
-    { value: "fail", label: "Failed" },
+  const decided = summary.passed + summary.failed;
+  const rate = decided ? Math.round((summary.passed / decided) * 100) : null;
+  const filtered = Boolean(filters.q || filters.status || filters.grade);
+
+  const chips: { value: JobStatusFilter; label: string; count: number }[] = [
+    { value: "", label: "All", count: summary.total },
+    ...JOB_STATUSES.map((s) => ({ value: s as JobStatusFilter, label: STATUS_LABEL[s], count: summary.byStatus[s] })),
+    { value: "pass", label: "Passed", count: summary.passed },
+    { value: "fail", label: "Failed", count: summary.failed },
   ];
 
   return (
@@ -135,79 +138,116 @@ export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsS
           <p className="mt-1 text-muted-foreground">
             Run{" "}
             <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-              {needsSetup ? "supabase/004_jobs.sql" : "supabase/005_job_exam_dates.sql"}
+              {needsSetup ? "supabase/004_jobs.sql" : "supabase/006_job_serial.sql"}
             </code>{" "}
             in the Supabase SQL editor, then reload this page.
-            {!needsSetup && " It adds exam dates, circular links and notes."}
+            {!needsSetup && " It adds job codes (Job#1, Job#2, …), exam dates, circular links and notes."}
           </p>
         </div>
       )}
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile index={0} icon={<JobsIcon className="size-5" />} label="Applied" value={String(stats.total)} featured>
-          {stats.total === 1 ? "application" : "applications"} in total
+        <StatTile index={0} icon={<JobsIcon className="size-5" />} label="Applied" value={String(summary.total)} featured>
+          {summary.total === 1 ? "application" : "applications"} in total
         </StatTile>
-        <StatTile index={1} icon={<CircleDashedIcon className="size-4.5" />} label="In progress" value={String(stats.active)}>
+        <StatTile index={1} icon={<CircleDashedIcon className="size-4.5" />} label="In progress" value={String(summary.active)}>
           waiting on a result
         </StatTile>
-        <StatTile index={2} icon={<TrophyIcon className="size-4.5" />} label="Passed" value={String(stats.passed)}>
+        <StatTile index={2} icon={<TrophyIcon className="size-4.5" />} label="Passed" value={String(summary.passed)}>
           cleared a stage
         </StatTile>
-        <StatTile index={3} icon={<CheckCircle2Icon className="size-4.5" />} label="Success rate" value={stats.rate === null ? "–" : `${stats.rate}%`}>
+        <StatTile index={3} icon={<CheckCircle2Icon className="size-4.5" />} label="Success rate" value={rate === null ? "–" : `${rate}%`}>
           of decided results
         </StatTile>
       </section>
 
-      {jobs.length > 0 && (
+      {summary.total > 0 && (
         <div className="grid gap-3 lg:grid-cols-3">
-          <UpcomingExams jobs={jobs} today={today} className="lg:col-span-2" />
-          <Pipeline jobs={jobs} />
+          <UpcomingExams exams={data.upcoming} className="lg:col-span-2" />
+          <Pipeline byStatus={summary.byStatus} total={summary.total} />
         </div>
       )}
 
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-72">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search title, organization, post"
-            aria-label="Search jobs"
-            className="h-10 rounded-xl bg-card pl-9"
-          />
+      <div className="grid min-w-0 gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1 sm:max-w-sm">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search Job#12, title, organization, post"
+              aria-label="Search jobs by code or text"
+              className="h-10 rounded-xl bg-card pl-9"
+            />
+          </div>
+          <NativeSelect
+            aria-label="Filter by grade"
+            value={filters.grade}
+            onChange={(e) => go({ grade: e.target.value })}
+            className="sm:w-48 [&_select]:h-10 [&_select]:rounded-xl [&_select]:bg-card"
+          >
+            <option value="">All grades</option>
+            {GRADE_OPTIONS.map((g) => (
+              <option key={g.value} value={g.value}>
+                {g.label} ({summary.byGrade[g.value] ?? 0})
+              </option>
+            ))}
+          </NativeSelect>
+          {filtered && (
+            <Button
+              variant="ghost"
+              className="h-10 rounded-xl text-muted-foreground"
+              onClick={() => {
+                setQuery("");
+                go({ q: "", status: "", grade: "" });
+              }}
+            >
+              <XIcon /> Clear filters
+            </Button>
+          )}
         </div>
-        <div role="tablist" aria-label="Filter by status" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 lg:pb-0">
-          {filters.map((f) => (
+        <div role="tablist" aria-label="Filter by status" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
+          {chips.map((f) => (
             <button
-              key={f.value}
+              key={f.value || "all"}
               type="button"
               role="tab"
-              aria-selected={filter === f.value}
-              onClick={() => setFilter(f.value)}
+              aria-selected={filters.status === f.value}
+              onClick={() => go({ status: f.value })}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                filter === f.value
+                filters.status === f.value
                   ? "border-primary/40 bg-primary text-primary-foreground shadow-sm shadow-primary/30"
                   : "bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground",
               )}
             >
               {f.label}
-              <span className={cn("tabular-nums", filter === f.value ? "opacity-80" : "opacity-60")}>{counts[f.value]}</span>
+              <span className={cn("tabular-nums", filters.status === f.value ? "opacity-80" : "opacity-60")}>{f.count}</span>
             </button>
           ))}
         </div>
       </div>
 
-      {shown.length === 0 ? (
-        <EmptyState hasJobs={jobs.length > 0} onAdd={() => setDialog({})} disabled={needsSetup} />
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {shown.map((job, i) => (
-            <JobCard key={job.id} job={job} index={i} onEdit={() => setDialog({ job })} onDelete={() => setDeleting(job)} />
-          ))}
-        </ul>
-      )}
+      <div className={cn("grid gap-4 transition-opacity duration-200", navigating && "pointer-events-none opacity-60")} aria-busy={navigating}>
+        {jobs.length === 0 ? (
+          <EmptyState hasJobs={summary.total > 0} onAdd={() => setDialog({})} disabled={needsSetup} />
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {filtered ? `${data.total} ${data.total === 1 ? "match" : "matches"}` : `${data.total} ${data.total === 1 ? "job" : "jobs"}`}
+              {data.pageCount > 1 &&
+                ` · showing ${(data.page - 1) * JOBS_PAGE_SIZE + 1}–${Math.min(data.page * JOBS_PAGE_SIZE, data.total)}`}
+            </p>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {jobs.map((job, i) => (
+                <JobCard key={job.id} job={job} index={i} onEdit={() => setDialog({ job })} onDelete={() => setDeleting(job)} />
+              ))}
+            </ul>
+            {data.pageCount > 1 && <Pagination page={data.page} pageCount={data.pageCount} hrefFor={(page) => hrefFor({ page })} />}
+          </>
+        )}
+      </div>
 
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className="max-h-[calc(100dvh-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
@@ -220,7 +260,9 @@ export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsS
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this job?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting ? `“${deleting.title}” at ${deleting.organization} will be removed. This can't be undone.` : ""}
+              {deleting
+                ? `${deleting.serial ? `${jobCode(deleting.serial)} · ` : ""}“${deleting.title}” at ${deleting.organization} will be removed. This can’t be undone.`
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -232,6 +274,54 @@ export function JobBoard({ jobs, setup }: { jobs: JobApplication[]; setup: JobsS
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Page numbers around the current one, with gaps: 1 … 4 5 6 … 12. */
+function pageItems(page: number, pageCount: number): (number | "gap")[] {
+  const items: (number | "gap")[] = [];
+  for (let p = 1; p <= pageCount; p++) {
+    if (p === 1 || p === pageCount || Math.abs(p - page) <= 1) items.push(p);
+    else if (items.at(-1) !== "gap") items.push("gap");
+  }
+  return items;
+}
+
+function Pagination({ page, pageCount, hrefFor }: { page: number; pageCount: number; hrefFor: (page: number) => string }) {
+  const step = cn(buttonVariants({ variant: "outline" }), "h-10 gap-1 rounded-xl px-3");
+  const disabled = "pointer-events-none opacity-50";
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+      <Link href={hrefFor(page - 1)} scroll={false} className={cn(step, page === 1 && disabled)} aria-disabled={page === 1} tabIndex={page === 1 ? -1 : undefined}>
+        <ChevronLeftIcon /> <span className="hidden sm:inline">Previous</span>
+      </Link>
+      {pageItems(page, pageCount).map((item, i) =>
+        item === "gap" ? (
+          <span key={`gap-${i}`} className="px-1 text-muted-foreground" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <Link
+            key={item}
+            href={hrefFor(item)}
+            scroll={false}
+            aria-current={item === page ? "page" : undefined}
+            className={cn(buttonVariants({ variant: item === page ? "default" : "ghost" }), "size-10 rounded-xl p-0 tabular-nums")}
+          >
+            {item}
+          </Link>
+        ),
+      )}
+      <Link
+        href={hrefFor(page + 1)}
+        scroll={false}
+        className={cn(step, page === pageCount && disabled)}
+        aria-disabled={page === pageCount}
+        tabIndex={page === pageCount ? -1 : undefined}
+      >
+        <span className="hidden sm:inline">Next</span> <ChevronRightIcon />
+      </Link>
+    </nav>
   );
 }
 
@@ -271,13 +361,7 @@ function StatTile({
 }
 
 /** A timeline of the exams still ahead, nearest first, with countdowns. */
-function UpcomingExams({ jobs, today, className }: { jobs: JobApplication[]; today: string; className?: string }) {
-  const upcoming = jobs
-    .filter((j) => j.exam_date && j.exam_date >= today && j.result === null)
-    .map((j) => ({ ...j, daysLeft: daysUntil(j.exam_date!, today) }))
-    .sort((a, b) => a.daysLeft - b.daysLeft)
-    .slice(0, 4);
-
+function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?: string }) {
   return (
     <section
       aria-label="Upcoming exams"
@@ -289,16 +373,15 @@ function UpcomingExams({ jobs, today, className }: { jobs: JobApplication[]; tod
           <GraduationCapIcon className="size-4" />
         </span>
         Upcoming exams
-        <span className="ml-auto text-xs font-normal text-muted-foreground">{upcoming.length ? "Nearest first" : ""}</span>
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{exams.length ? "Nearest first" : ""}</span>
       </div>
-      {upcoming.length === 0 ? (
+      {exams.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          No exam dates yet. Edit a job and set <span className="font-medium text-foreground">Next exam date</span> to get a countdown
-          here and on Today.
+          No exam dates yet. Edit a job and set <span className="font-medium text-foreground">Next exam date</span> to get a countdown here.
         </p>
       ) : (
         <ol className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {upcoming.map((j) => {
+          {exams.map((j) => {
             const tone = URGENCY_CLASS[urgencyOf(j.daysLeft)];
             return (
               <li key={j.id} className="flex items-center gap-3 rounded-2xl border bg-background/50 p-3 dark:bg-input/10">
@@ -316,7 +399,10 @@ function UpcomingExams({ jobs, today, className }: { jobs: JobApplication[]; tod
                   <p className="truncate text-sm font-semibold" title={j.title}>
                     {STATUS_LABEL[j.status]} · {j.organization}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">{j.post_name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {j.serial ? <span className="font-mono">{jobCode(j.serial)} · </span> : null}
+                    {j.post_name}
+                  </p>
                   <p className="text-xs text-muted-foreground tabular-nums">{formatDate(j.exam_date!, "EEE, d MMM yyyy")}</p>
                 </div>
               </li>
@@ -329,19 +415,14 @@ function UpcomingExams({ jobs, today, className }: { jobs: JobApplication[]; tod
 }
 
 /** How many applications sit at each stage, as one stacked bar. */
-function Pipeline({ jobs }: { jobs: JobApplication[] }) {
+function Pipeline({ byStatus, total }: { byStatus: Record<JobStatus, number>; total: number }) {
   const rows = [
     ...STAGES.map((s, i) => ({ key: s, label: STATUS_LABEL[s], color: `color-mix(in oklch, var(--primary) ${35 + i * 20}%, var(--card))` })),
     { key: "not_appeared" as JobStatus, label: STATUS_LABEL.not_appeared, color: "var(--status-todo)" },
-  ].map((r) => ({ ...r, count: jobs.filter((j) => j.status === r.key).length }));
-  const total = jobs.length || 1;
+  ].map((r) => ({ ...r, count: byStatus[r.key] }));
 
   return (
-    <section
-      aria-label="Pipeline"
-      style={{ "--i": 5 } as React.CSSProperties}
-      className="enter rounded-3xl border bg-card p-4 shadow-xs md:p-5"
-    >
+    <section aria-label="Pipeline" style={{ "--i": 5 } as React.CSSProperties} className="enter rounded-3xl border bg-card p-4 shadow-xs md:p-5">
       <div className="flex items-center gap-2 text-sm font-medium">
         <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-foreground/75">
           <JobsIcon className="size-4" />
@@ -350,7 +431,7 @@ function Pipeline({ jobs }: { jobs: JobApplication[] }) {
       </div>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         {rows.map((r) =>
-          r.count ? <div key={r.key} className="bar-grow-x h-full" style={{ width: `${(r.count / total) * 100}%`, backgroundColor: r.color }} /> : null,
+          r.count ? <div key={r.key} className="bar-grow-x h-full" style={{ width: `${(r.count / (total || 1)) * 100}%`, backgroundColor: r.color }} /> : null,
         )}
       </div>
       <ul className="mt-3 grid gap-1.5">
@@ -387,6 +468,11 @@ function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index:
           {job.organization.trim().charAt(0) || "?"}
         </span>
         <div className="min-w-0 flex-1">
+          {job.serial > 0 && (
+            <span className="mb-1 inline-flex rounded-md border border-primary/20 bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+              {jobCode(job.serial)}
+            </span>
+          )}
           <h3 className="truncate font-semibold" title={job.title}>
             {job.title}
           </h3>
@@ -591,8 +677,17 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
           {isEdit ? <PencilIcon className="size-4.5" /> : <JobsIcon className="size-5.5" />}
         </span>
         <div className="min-w-0">
-          <DialogTitle className="text-lg font-semibold">{isEdit ? "Edit job" : "New job application"}</DialogTitle>
-          <DialogDescription>{isEdit ? "Update the stage and result as you go." : "Where did you apply, and for what?"}</DialogDescription>
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+            {isEdit ? "Edit job" : "New job application"}
+            {job?.serial ? (
+              <span className="rounded-md border border-primary/20 bg-primary/[0.07] px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">
+                {jobCode(job.serial)}
+              </span>
+            ) : null}
+          </DialogTitle>
+          <DialogDescription>
+            {isEdit ? "Update the stage and result as you go." : "Where did you apply, and for what? A code like Job#12 is added automatically."}
+          </DialogDescription>
         </div>
       </div>
 

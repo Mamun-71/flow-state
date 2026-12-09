@@ -1,7 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayStart, formatDate, splitByDay, weekStart } from "@/lib/dates";
-import { getUpcomingExams, type UpcomingExam } from "@/lib/jobs";
 
 /** A day counts toward the streak with at least this much study. */
 export const STREAK_MIN_SECONDS = 30 * 60;
@@ -26,7 +25,6 @@ export type PrepPulse = {
     lastWeekSeconds: number;
     subjects: { id: string; name: string; color: string | null; seconds: number }[];
   };
-  exams: UpcomingExam[];
 };
 
 type Row = {
@@ -41,14 +39,11 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
   const end = dayStart(addDays(today, 1));
   const thisWeek = weekStart(today);
 
-  const [sessionsRes, exams] = await Promise.all([
-    supabase
-      .from("time_sessions")
-      .select("started_at, ended_at, task:tasks(category:categories(id, name, color))")
-      .lt("started_at", end.toISOString())
-      .or(`ended_at.is.null,ended_at.gt.${from.toISOString()}`),
-    getUpcomingExams(today),
-  ]);
+  const sessionsRes = await supabase
+    .from("time_sessions")
+    .select("started_at, ended_at, task:tasks(category:categories(id, name, color))")
+    .lt("started_at", end.toISOString())
+    .or(`ended_at.is.null,ended_at.gt.${from.toISOString()}`);
   if (sessionsRes.error) throw sessionsRes.error;
 
   const now = new Date();
@@ -107,6 +102,5 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
       lastWeekSeconds,
       subjects: [...perSubject.values()].sort((a, b) => b.seconds - a.seconds),
     },
-    exams,
   };
 }
