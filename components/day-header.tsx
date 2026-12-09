@@ -105,7 +105,7 @@ function AllTimeCard({ allTime }: { allTime: AllTime }) {
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">All time</p>
         <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">
-          {running ? <LiveTotal base={base} startedAt={running.startedAt} /> : formatDuration(base)}
+          {running ? <LiveTotal base={base} startedAt={running.startedAt} /> : formatHoursMinutes(base)}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
           {allTime.since
@@ -119,7 +119,7 @@ function AllTimeCard({ allTime }: { allTime: AllTime }) {
 
 function LiveTotal({ base, startedAt }: { base: number; startedAt: string }) {
   const live = useElapsed(startedAt);
-  return <>{formatDuration(base + live)}</>;
+  return <>{formatHoursMinutes(base + live)}</>;
 }
 
 /** 90061 s → "25h 1m"; under an hour → "45m". */
