@@ -29,18 +29,29 @@ const PRESETS: (HabitInput & { label: string })[] = [
 ];
 
 /** Add or edit a habit. `habit` undefined means "Add". */
-export function HabitDialog({ open, onOpenChange, habit }: { open: boolean; onOpenChange: (open: boolean) => void; habit?: Habit }) {
+export function HabitDialog({
+  open,
+  onOpenChange,
+  habit,
+  initialName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  habit?: Habit;
+  /** Prefill the name of a new habit (from the quick entry). */
+  initialName?: string;
+}) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-lg">
-        {open && <HabitForm key={habit?.id ?? "new"} habit={habit} onDone={() => onOpenChange(false)} />}
+        {open && <HabitForm key={habit?.id ?? "new"} habit={habit} initialName={initialName} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function HabitForm({ habit, onDone }: { habit?: Habit; onDone: () => void }) {
-  const [name, setName] = useState(habit?.name ?? "");
+function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?: string; onDone: () => void }) {
+  const [name, setName] = useState(habit?.name ?? initialName ?? "");
   const [kind, setKind] = useState<HabitKind>(habit?.kind ?? "do");
   const [target, setTarget] = useState(String(habit?.target ?? 1));
   const [unit, setUnit] = useState(habit?.unit ?? "");

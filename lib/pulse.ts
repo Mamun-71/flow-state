@@ -21,6 +21,8 @@ export type PrepPulse = {
     /** Friday to Thursday of this week. */
     days: { date: string; label: string; seconds: number; isToday: boolean; isFuture: boolean }[];
     totalSeconds: number;
+    /** When totalSeconds was worked out (ms), so the page can add a running timer live. */
+    computedAt: number;
     /** Last week, up to the same weekday, for a fair comparison. */
     lastWeekSeconds: number;
     subjects: { id: string; name: string; color: string | null; seconds: number }[];
@@ -99,6 +101,7 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
     week: {
       days,
       totalSeconds: days.reduce((s, d) => s + d.seconds, 0),
+      computedAt: now.getTime(),
       lastWeekSeconds,
       subjects: [...perSubject.values()].sort((a, b) => b.seconds - a.seconds),
     },

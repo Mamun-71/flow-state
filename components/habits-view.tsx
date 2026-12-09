@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { deleteHabit, setHabitArchived } from "@/actions/habits";
 import { HabitCheckin } from "@/components/habit-checkin";
 import { HabitDialog } from "@/components/habit-dialog";
+import { HabitQuickAdd } from "@/components/habit-quick-add";
 import { FlameIcon, HabitsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,7 +21,11 @@ import { cn } from "@/lib/utils";
 const KIND_LABEL = { prayer: "Five prayers", do: "Do", avoid: "Avoid" } as const;
 
 export function HabitsView({ active, archived, day, today }: { active: HabitView[]; archived: HabitView[]; day: string; today: string }) {
-  const [dialog, setDialog] = useState<{ habit?: Habit } | null>(null);
+  const [dialog, setDialog] = useState<{ habit?: Habit; name?: string } | null>(null);
+  const quickAdd = <HabitQuickAdd count={active.length + archived.length} onMoreOptions={(name) => setDialog({ name })} />;
+  const dialogEl = (
+    <HabitDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} habit={dialog?.habit} initialName={dialog?.name} />
+  );
   const [confirmDelete, setConfirmDelete] = useState<HabitView | null>(null);
 
   const scheduled = active.filter((h) => isScheduled(h.days, day));
@@ -45,26 +50,28 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
 
   if (active.length === 0 && archived.length === 0) {
     return (
-      <>
-        <div className="flex flex-col items-center rounded-3xl border border-dashed bg-card/50 px-6 py-14 text-center">
+      <div className="grid gap-4">
+        {quickAdd}
+        <div className="flex flex-col items-center rounded-3xl border border-dashed bg-card/50 px-6 py-12 text-center">
           <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <HabitsIcon className="size-8" />
           </span>
           <p className="text-base font-semibold">Start with one habit</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Namaz, no smoking, exercise… Check it off during the day, or all at once in the evening.
+            Type any habit above and press Enter, or pick a ready-made one: Namaz, No smoking, Exercise, Quran.
           </p>
-          <Button className="mt-6 h-11 gap-2 rounded-xl px-5" onClick={() => setDialog({})}>
-            <PlusIcon /> Add a habit
+          <Button variant="outline" className="mt-6 h-11 gap-2 rounded-xl px-5" onClick={() => setDialog({})}>
+            <PlusIcon /> Choose from ready-made habits
           </Button>
         </div>
-        <HabitDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} habit={dialog?.habit} />
-      </>
+        {dialogEl}
+      </div>
     );
   }
 
   return (
     <div className="grid gap-8">
+      {quickAdd}
       {/* Review: check in for today or the two days before */}
       <section aria-label="Daily review" className="grid gap-4 rounded-3xl border bg-card p-4 shadow-xs md:p-5">
         <div className="flex flex-wrap items-center gap-3">
@@ -168,7 +175,7 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
         </div>
       )}
 
-      <HabitDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} habit={dialog?.habit} />
+      {dialogEl}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { ActualIcon, TodayIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TZ, addDays, formatDate, formatDayLabel } from "@/lib/dates";
-import { formatMinutes } from "@/lib/time";
+import { formatDuration } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { AllTime } from "@/lib/data";
 
@@ -105,7 +105,7 @@ function AllTimeCard({ allTime }: { allTime: AllTime }) {
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">All time</p>
         <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">
-          {running ? <LiveTotal base={base} startedAt={running.startedAt} /> : formatHoursMinutes(base)}
+          {running ? <LiveTotal base={base} startedAt={running.startedAt} /> : formatDuration(base)}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
           {allTime.since
@@ -119,7 +119,7 @@ function AllTimeCard({ allTime }: { allTime: AllTime }) {
 
 function LiveTotal({ base, startedAt }: { base: number; startedAt: string }) {
   const live = useElapsed(startedAt);
-  return <>{formatHoursMinutes(base + live)}</>;
+  return <>{formatDuration(base + live)}</>;
 }
 
 /** 90061 s → "25h 1m"; under an hour → "45m". */
@@ -143,7 +143,7 @@ function ProgressSummary({ trackedMinutes, running, isToday }: { trackedMinutes:
       </div>
       <div>
         <p className="text-xs text-muted-foreground">{isToday ? "Studied today" : "Studied this day"}</p>
-        <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">{formatMinutes(Math.floor(trackedMinutes))}</p>
+        <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">{formatDuration(trackedMinutes * 60)}</p>
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           {running ? (
             <>

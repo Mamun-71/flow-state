@@ -52,3 +52,14 @@ export function sessionSeconds(startedAt: string, endedAt: string | null, now = 
   const end = endedAt ? new Date(endedAt).getTime() : now;
   return Math.max(0, (end - new Date(startedAt).getTime()) / 1000);
 }
+
+/** 4265 → "1h 11m 05s", 663 → "11m 03s", 45 → "45s" (live totals that tick every second). */
+export function formatDuration(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, "0");
+  if (h > 0) return `${h.toLocaleString()}h ${String(m).padStart(2, "0")}m ${sec}s`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${s}s`;
+}
