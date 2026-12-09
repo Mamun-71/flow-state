@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRightIcon, ArrowDownRightIcon, ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import { NowCard, type NowTask } from "@/components/now-card";
-import { LiveTotal } from "@/components/live-total";
+import { LiveWeekTotal } from "@/components/live-total";
 import { FlameIcon, StatsIcon } from "@/components/icons";
 import type { PrepPulse as Pulse } from "@/lib/pulse";
 import { STREAK_MIN_SECONDS } from "@/lib/pulse";
@@ -134,7 +134,7 @@ function WeekCard({ week }: { week: Pulse["week"] }) {
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
           <p className="text-2xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums sm:text-3xl">
-            <LiveTotal base={week.totalSeconds} computedAt={week.computedAt} />
+            <LiveWeekTotal />
           </p>
           <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
             {pct === null ? (

@@ -8,7 +8,7 @@ import { useElapsed, useRunningTodaySeconds } from "@/hooks/use-elapsed";
 import { ActualIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "@/lib/dates";
-import { formatClock, formatMinutes } from "@/lib/time";
+import { formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export type NowTask = {
@@ -25,26 +25,18 @@ export type NowTask = {
 
 /**
  * Today's "what am I on right now": the running task with a live clock (today only)
- * and Pause / Done, or the In Progress tasks ready to resume. While it's on screen
- * the floating timer bar steps aside so the timer isn't shown twice.
+ * and Pause / Done, or the In Progress tasks ready to resume. While this card is on
+ * the page, the floating timer bar is hidden so the timer is never shown twice.
  */
 export function NowCard({ tasks, index = 0 }: { tasks: NowTask[]; index?: number }) {
   const { running, setDocked } = useTimer();
+  const isRunning = Boolean(running);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !running) {
-      setDocked(false);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => setDocked(entry.isIntersecting), { threshold: 0.35 });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      setDocked(false);
-    };
-  }, [running, setDocked]);
+    setDocked(true);
+    return () => setDocked(false);
+  }, [setDocked]);
 
   return (
     <div
@@ -55,7 +47,9 @@ export function NowCard({ tasks, index = 0 }: { tasks: NowTask[]; index?: number
         running ? "sheen border-primary/30 bg-gradient-to-br from-primary/[0.12] via-card to-card" : "bg-card",
       )}
     >
-      {running ? <Running /> : <Resume tasks={tasks} />}
+      <div key={isRunning ? "running" : "resume"} className="flex flex-1 flex-col animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
+        {running ? <Running /> : <Resume tasks={tasks} />}
+      </div>
     </div>
   );
 }
@@ -84,8 +78,8 @@ function Running() {
 
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-4xl leading-none font-bold tracking-tight tabular-nums" aria-label={`Today ${formatClock(today)}`}>
-            {formatClock(today)}
+          <p className="text-4xl leading-none font-bold tracking-tight tabular-nums" aria-label={`This task today: ${formatMinutes(Math.floor(today / 60))}`}>
+            {formatMinutes(Math.floor(today / 60))}
           </p>
           <p className="mt-1.5 text-xs text-muted-foreground">
             today · {formatMinutes(total / 60)} in total

@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr } from "@/lib/dates";
+import { addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr, weekStart } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
 import type { AdminUserRow, Category, Profile, Subcategory, Task, TimeSession } from "@/lib/database.types";
 
@@ -54,9 +54,58 @@ export async function getCategoryUsage(): Promise<{ categories: Record<string, n
 }
 
 /** The running timer plus the server's clock, so the browser can correct for a wrong local clock. */
-export async function getTimerState(): Promise<{ running: RunningTimer | null; serverNow: number }> {
-  const running = await getRunningTimer();
-  return { running, serverNow: Date.now() };
+/**
+ * Finished time only (the running session is added live in the browser, from the one
+ * shared clock, so every total ticks together and none needs a reload).
+ */
+export type TimeTotals = {
+  /** The day and week these were worked out for. */
+  day: string;
+  weekStart: string;
+  today: number;
+  week: number;
+  all: number;
+  /** Days with at least a minute tracked, and the first such day. */
+  activeDays: number;
+  since: string | null;
+};
+
+async function getTimeTotals(today: string): Promise<TimeTotals> {
+  const supabase = await createClient();
+  const week = weekStart(today);
+  const empty: TimeTotals = { day: today, weekStart: week, today: 0, week: 0, all: 0, activeDays: 0, since: null };
+  let rows: { started_at: string; ended_at: string | null }[];
+  try {
+    rows = await readAll<{ started_at: string; ended_at: string | null }>((from, to) =>
+      supabase.from("time_sessions").select("started_at, ended_at").not("ended_at", "is", null).order("started_at").range(from, to),
+    );
+  } catch {
+    return empty;
+  }
+  const perDay = new Map<string, number>();
+  let all = 0;
+  for (const s of rows) {
+    all += sessionSeconds(s.started_at, s.ended_at);
+    for (const part of splitByDay(new Date(s.started_at), new Date(s.ended_at!))) {
+      perDay.set(part.day, (perDay.get(part.day) ?? 0) + part.seconds);
+    }
+  }
+  let weekTotal = 0;
+  for (const [day, seconds] of perDay) if (day >= week && day <= today) weekTotal += seconds;
+  return {
+    day: today,
+    weekStart: week,
+    today: perDay.get(today) ?? 0,
+    week: weekTotal,
+    all,
+    activeDays: [...perDay.values()].filter((s) => s >= 60).length,
+    since: rows[0] ? dayOf(rows[0].started_at) : null,
+  };
+}
+
+export async function getTimerState(): Promise<{ running: RunningTimer | null; serverNow: number; totals: TimeTotals }> {
+  const [running, totals] = await Promise.all([getRunningTimer(), getTimeTotals(todayStr())]);
+  return { running, serverNow: Date.now(), totals };
 }
 
 export async function getRunningTimer(): Promise<RunningTimer | null> {
@@ -255,32 +304,3 @@ export async function getAllTasks(): Promise<TaskView[]> {
   return withSessions(tasks, sessions);
 }
 
-export type AllTime = {
-  /** Seconds from every finished session (the client adds a running one live). */
-  closedSeconds: number;
-  /** Days with at least a minute of tracked time. */
-  activeDays: number;
-  /** Day of the first session, or null if nothing is tracked yet. */
-  since: string | null;
-};
-
-/** Lifetime totals across every session. */
-export async function getAllTime(): Promise<AllTime> {
-  const supabase = await createClient();
-  const rows = await readAll<{ started_at: string; ended_at: string | null }>((from, to) =>
-    supabase.from("time_sessions").select("started_at, ended_at").not("ended_at", "is", null).order("started_at").range(from, to),
-  );
-  const perDay = new Map<string, number>();
-  let closedSeconds = 0;
-  for (const s of rows) {
-    closedSeconds += sessionSeconds(s.started_at, s.ended_at);
-    for (const part of splitByDay(new Date(s.started_at), new Date(s.ended_at!))) {
-      perDay.set(part.day, (perDay.get(part.day) ?? 0) + part.seconds);
-    }
-  }
-  return {
-    closedSeconds,
-    activeDays: [...perDay.values()].filter((s) => s >= 60).length,
-    since: rows[0] ? dayOf(rows[0].started_at) : null,
-  };
-}

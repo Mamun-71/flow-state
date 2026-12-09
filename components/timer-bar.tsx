@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckIcon, PauseIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import { useTimerActions } from "@/hooks/use-timer-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatClock } from "@/lib/time";
+import { formatMinutes } from "@/lib/time";
 import { formatTime, fromLocalInput, toLocalInput } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -46,20 +46,9 @@ function RunningTimerBar() {
   const { running } = useTimer();
   const { pause, complete } = useTimerActions();
   const sessionSeconds = useElapsed(running?.startedAt);
-  // Today only: a task can run over several days, so earlier days don't count here.
+  // This task, today only (a task can run over several days). Hours and minutes; the
+  // seconds are shown on "Studied today" and in the browser tab.
   const total = useRunningTodaySeconds();
-  // The browser tab blinks with the seconds: ● on even seconds, ○ on odd.
-  const tabTitle = running ? `${Math.floor(total) % 2 === 0 ? "●" : "○"} ${formatClock(total)} · ${running.task.title}` : null;
-
-  // Show the running timer in the browser tab.
-  useEffect(() => {
-    if (!tabTitle) return;
-    const original = document.title;
-    document.title = tabTitle;
-    return () => {
-      document.title = original;
-    };
-  }, [tabTitle]);
 
   if (!running) return null;
 
@@ -82,9 +71,9 @@ function RunningTimerBar() {
           <p
             className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums md:text-3xl"
             aria-live="off"
-            aria-label={`Today ${formatClock(total)}`}
+            aria-label={`This task today: ${formatMinutes(Math.floor(total / 60))}`}
           >
-            {formatClock(total)}
+            {formatMinutes(Math.floor(total / 60))}
           </p>
           <div className="flex items-center gap-1.5">
             <Button

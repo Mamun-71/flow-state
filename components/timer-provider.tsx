@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, use, useEffect, useMemo, useOptimistic, useState } from "react";
-import type { RunningTimer } from "@/lib/data";
-import { dayOf } from "@/lib/dates";
+import type { RunningTimer, TimeTotals } from "@/lib/data";
+import { dayOf, dayStart, weekStart } from "@/lib/dates";
 
 type TimerView = {
   running: RunningTimer | null;
@@ -26,6 +26,8 @@ type TimerContextValue = TimerView & {
   optimisticStop: () => void;
   /** Current time on the server's clock (ms). */
   now: () => number;
+  /** Finished time today / this week / all time (the running session is added live). */
+  totals: TimeTotals;
   /** True while the Today page shows the running task inline, so the floating bar can hide. */
   docked: boolean;
   setDocked: (docked: boolean) => void;
@@ -36,10 +38,12 @@ const NowContext = createContext<number>(0);
 
 export function TimerProvider({
   running: serverRunning,
+  totals,
   serverNow,
   children,
 }: {
   running: RunningTimer | null;
+  totals: TimeTotals;
   serverNow: number;
   children: React.ReactNode;
 }) {
@@ -61,7 +65,10 @@ export function TimerProvider({
         const received = Date.now();
         const { now } = (await res.json()) as { now: number };
         // Ignore slow answers: the round trip makes them imprecise.
-        if (!cancelled && received - sent < 3000) setOffset(Math.round(now - (sent + received) / 2));
+        if (cancelled || received - sent >= 3000) return;
+        const measured = Math.round(now - (sent + received) / 2);
+        // Ignore sub-second differences: correcting them would make a digit repeat or skip.
+        setOffset((current) => (Math.abs(measured - current) > 1000 ? measured : current));
       } catch {
         // Offline: keep the device clock.
       }
@@ -80,10 +87,23 @@ export function TimerProvider({
     (prev, fn) => fn(prev),
   );
 
+  // When you press Play the clock starts at once; the server's start time arrives a
+  // moment later (network delay). Keep the instant start if they're within 3 s, so the
+  // count never steps backwards when the server answers.
+  const [lastStart, setLastStart] = useState<{ taskId: string; at: string } | null>(null);
+  const shown = useMemo<TimerView>(() => {
+    const r = view.running;
+    if (r && lastStart && r.task.id === lastStart.taskId && r.startedAt !== lastStart.at) {
+      const gap = Date.parse(r.startedAt) - Date.parse(lastStart.at);
+      if (gap > 0 && gap < 3000) return { ...view, running: { ...r, startedAt: lastStart.at } };
+    }
+    return view;
+  }, [view, lastStart]);
+
   // Tick once per second, lined up with the moment the shown second changes, so the
   // digits never repeat or skip. Keyed on the start time (not the running object), so a
   // data refresh doesn't restart it. Catches up at once when the tab or phone wakes.
-  const startedAt = view.running?.startedAt ?? null;
+  const startedAt = shown.running?.startedAt ?? null;
   useEffect(() => {
     if (!startedAt) return;
     const startMs = Date.parse(startedAt);
@@ -131,12 +151,15 @@ export function TimerProvider({
       return { ...prev.frozen, [id]: (prev.frozen[id] ?? 0) + seconds };
     };
     return {
-      ...view,
+      ...shown,
+      totals,
       now,
       docked,
       setDocked,
       optimisticStop: () => update((prev) => ({ running: null, frozen: stopCurrent(prev) })),
-      optimisticStart: (task) =>
+      optimisticStart: (task) => {
+        const at = new Date(now()).toISOString();
+        if (shown.running?.task.id !== task.id) setLastStart({ taskId: task.id, at });
         update((prev) => {
           if (prev.running?.task.id === task.id) return prev;
           const frozen = stopCurrent(prev);
@@ -144,7 +167,7 @@ export function TimerProvider({
             frozen,
             running: {
               sessionId: "optimistic",
-              startedAt: new Date(now()).toISOString(),
+              startedAt: at,
               previousSeconds: task.previousSeconds + (frozen[task.id] ?? 0),
               todaySeconds: (task.todaySeconds ?? 0) + (frozen[task.id] ?? 0),
               todayDate: dayOf(now()),
@@ -156,9 +179,10 @@ export function TimerProvider({
               },
             },
           };
-        }),
+        });
+      },
     };
-  }, [view, docked, offset, update]);
+  }, [shown, totals, docked, offset, update]);
 
   return (
     <TimerContext value={value}>
@@ -176,4 +200,38 @@ export function useTimer() {
 /** Re-renders every second while a timer runs. */
 export function useNow() {
   return use(NowContext);
+}
+
+/**
+ * Today / this week / all time, live: finished time from the server plus the running
+ * session up to now, all from the same once-a-second tick, so every card that shows a
+ * total moves together on every page, with no reload.
+ */
+export function useLiveTotals(): { today: number; week: number; all: number; activeDays: number; since: string | null } {
+  const { running, frozen, totals } = useTimer();
+  const now = useNow();
+  const today = dayOf(now);
+  const thisWeek = weekStart(today);
+  // Just-paused time not yet in the server totals.
+  const justStopped = Object.values(frozen).reduce((a, b) => a + b, 0);
+
+  let liveAll = 0;
+  let liveToday = 0;
+  let liveWeek = 0;
+  if (running) {
+    const start = Date.parse(running.startedAt);
+    liveAll = Math.max(0, (now - start) / 1000);
+    liveToday = Math.max(0, (now - Math.max(start, dayStart(today).getTime())) / 1000);
+    liveWeek = Math.max(0, (now - Math.max(start, dayStart(thisWeek).getTime())) / 1000);
+  }
+  // Past midnight (or a new week) since the page loaded: the old totals no longer apply.
+  const sameDay = totals.day === today;
+  const sameWeek = totals.weekStart === thisWeek;
+  return {
+    today: (sameDay ? totals.today : 0) + justStopped + liveToday,
+    week: (sameWeek ? totals.week : 0) + justStopped + liveWeek,
+    all: totals.all + justStopped + liveAll,
+    activeDays: totals.activeDays,
+    since: totals.since,
+  };
 }
