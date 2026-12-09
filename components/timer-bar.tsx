@@ -15,7 +15,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { formatClock } from "@/lib/time";
 import { formatTime, fromLocalInput, toLocalInput } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { LiveClock, LiveDot, SecondsBar } from "@/components/live-clock";
 
 const FORGOTTEN_AFTER_SECONDS = 4 * 60 * 60;
 
@@ -49,7 +48,8 @@ function RunningTimerBar() {
   const sessionSeconds = useElapsed(running?.startedAt);
   // Today only: a task can run over several days, so earlier days don't count here.
   const total = useRunningTodaySeconds();
-  const tabTitle = running ? `${formatClock(total)} · ${running.task.title}` : null;
+  // The browser tab blinks with the seconds: ● on even seconds, ○ on odd.
+  const tabTitle = running ? `${Math.floor(total) % 2 === 0 ? "●" : "○"} ${formatClock(total)} · ${running.task.title}` : null;
 
   // Show the running timer in the browser tab.
   useEffect(() => {
@@ -72,7 +72,7 @@ function RunningTimerBar() {
         )}
       >
         <div className="flex items-center gap-3 px-4 py-3 md:px-5">
-          <LiveDot seconds={total} />
+          <span className="size-2.5 shrink-0 rounded-full bg-status-progress" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{running.task.title}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
@@ -84,7 +84,7 @@ function RunningTimerBar() {
             aria-live="off"
             aria-label={`Today ${formatClock(total)}`}
           >
-            <LiveClock seconds={total} />
+            {formatClock(total)}
           </p>
           <div className="flex items-center gap-1.5">
             <Button
@@ -107,7 +107,6 @@ function RunningTimerBar() {
           </div>
         </div>
         {sessionSeconds > FORGOTTEN_AFTER_SECONDS && <ForgottenPrompt sessionId={running.sessionId} startedAt={running.startedAt} />}
-        <SecondsBar seconds={total} className="absolute inset-x-0 bottom-0" />
       </div>
     </div>
   );

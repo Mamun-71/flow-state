@@ -133,7 +133,7 @@ function WeekCard({ week }: { week: Pulse["week"] }) {
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-2xl leading-none font-bold tracking-tight tabular-nums sm:text-3xl">
+          <p className="text-2xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums sm:text-3xl">
             <LiveTotal base={week.totalSeconds} computedAt={week.computedAt} />
           </p>
           <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">

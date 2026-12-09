@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { formatTime } from "@/lib/dates";
 import { formatClock, formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { LiveClock, LiveDot } from "@/components/live-clock";
 
 export type NowTask = {
   id: string;
@@ -73,7 +72,7 @@ function Running() {
     <>
       <div className="flex items-center gap-2 text-sm font-medium">
         <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-          <LiveDot seconds={today} />
+          <span className="size-2.5 rounded-full bg-status-progress" aria-hidden="true" />
         </span>
         Now studying
         <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">Since {formatTime(running.startedAt)}</span>
@@ -86,7 +85,7 @@ function Running() {
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <p className="font-mono text-4xl leading-none font-bold tracking-tight tabular-nums" aria-label={`Today ${formatClock(today)}`}>
-            <LiveClock seconds={today} />
+            {formatClock(today)}
           </p>
           <p className="mt-1.5 text-xs text-muted-foreground">
             today · {formatMinutes(total / 60)} in total

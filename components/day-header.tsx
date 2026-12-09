@@ -12,6 +12,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { TZ, addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { LiveDot } from "@/components/live-clock";
 import type { AllTime } from "@/lib/data";
 
 type Props = {
@@ -147,7 +148,7 @@ function ProgressSummary({ trackedMinutes, running, isToday }: { trackedMinutes:
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           {running ? (
             <>
-              <span className="live-dot size-2 rounded-full bg-status-progress" /> Timer running
+              <LiveDot seconds={trackedMinutes * 60} /> Timer running
             </>
           ) : trackedMinutes >= 1 ? (
             "All sessions, any task"
