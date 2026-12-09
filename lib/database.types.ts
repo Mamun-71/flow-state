@@ -5,6 +5,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type UserRole = "user" | "super_admin";
+export type HabitKind = "prayer" | "do" | "avoid";
+export type HabitStatus = "kept" | "partial" | "missed" | "rest";
 
 export type AdminUserRow = {
   id: string;
@@ -116,6 +118,70 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "subcategories";
             referencedColumns: ["id", "category_id"];
+          },
+        ];
+      };
+      habits: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          kind: HabitKind;
+          target: number;
+          unit: string | null;
+          days: number;
+          color: string | null;
+          sort_order: number;
+          archived_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          name: string;
+          kind: HabitKind;
+          target?: number;
+          unit?: string | null;
+          days?: number;
+          color?: string | null;
+          sort_order?: number;
+          archived_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["habits"]["Insert"]>;
+        Relationships: [];
+      };
+      habit_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          habit_id: string;
+          day: string;
+          status: HabitStatus;
+          value: number;
+          detail: Json;
+          note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          habit_id: string;
+          day: string;
+          status: HabitStatus;
+          value?: number;
+          detail?: Json;
+          note?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["habit_logs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "habit_logs_habit_id_user_id_fkey";
+            columns: ["habit_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id", "user_id"];
           },
         ];
       };
@@ -231,3 +297,5 @@ export type Task = Database["public"]["Tables"]["tasks"]["Row"];
 export type TimeSession = Database["public"]["Tables"]["time_sessions"]["Row"];
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type JobApplication = Database["public"]["Tables"]["job_applications"]["Row"];
+export type Habit = Database["public"]["Tables"]["habits"]["Row"];
+export type HabitLog = Database["public"]["Tables"]["habit_logs"]["Row"];

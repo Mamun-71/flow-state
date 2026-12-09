@@ -34,6 +34,11 @@ export async function GET(request: NextRequest) {
   }
 
   const stamp = todayStr();
+  // Habits (supabase/007_habits.sql); empty if that step hasn't been run yet.
+  const [habitsRes, habitLogsRes] = await Promise.all([
+    supabase.from("habits").select("*").order("sort_order"),
+    supabase.from("habit_logs").select("*").order("day"),
+  ]);
   if (format === "json") {
     const body = JSON.stringify(
       {
@@ -42,6 +47,8 @@ export async function GET(request: NextRequest) {
         subcategories: subcategories.data,
         tasks: tasks.data,
         time_sessions: sessions.data,
+        habits: habitsRes.error ? [] : habitsRes.data,
+        habit_logs: habitLogsRes.error ? [] : habitLogsRes.data,
       },
       null,
       2,

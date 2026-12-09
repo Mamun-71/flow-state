@@ -91,7 +91,7 @@ export async function getRunningTimer(): Promise<RunningTimer | null> {
 }
 
 /** Supabase returns at most 1000 rows per request: read page after page until the end. */
-async function readAll<T>(
+export async function readAll<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
   const SIZE = 1000;

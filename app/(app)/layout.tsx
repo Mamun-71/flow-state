@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppHeader isAdmin={isAdmin} name={name} />
       <TimerBar />
       <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-44 md:px-6 md:pt-10 md:pb-20">{children}</main>
-      <BottomNav />
+      <BottomNav isAdmin={isAdmin} />
     </TimerProvider>
   );
 }

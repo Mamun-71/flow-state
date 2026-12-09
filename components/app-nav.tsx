@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
-import { CalendarIcon, CategoriesIcon, JobsIcon, SettingsIcon, StatsIcon, TasksIcon, TodayIcon, UsersIcon } from "@/components/icons";
+import { CalendarIcon, CategoriesIcon, HabitsIcon, JobsIcon, SettingsIcon, StatsIcon, TasksIcon, TodayIcon, UsersIcon } from "@/components/icons";
+import { MoreHorizontalIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/", label: "Today", icon: TodayIcon },
+  { href: "/habits", label: "Habits", icon: HabitsIcon },
   { href: "/calendar", label: "Calendar", icon: CalendarIcon },
   { href: "/tasks", label: "Tasks", icon: TasksIcon },
   { href: "/jobs", label: "Jobs", icon: JobsIcon },
@@ -70,33 +73,29 @@ export function AppHeader({ isAdmin, name }: { isAdmin: boolean; name: string })
   );
 }
 
-/** Mobile: seven thumb-reachable tabs. The admin Users page is linked from Settings. */
-export function BottomNav() {
+/** On a phone the bar holds four main pages; "More" lists every other page. */
+const MOBILE_MAIN = ["/", "/habits", "/tasks", "/calendar"];
+
+export function BottomNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const main = LINKS.filter((l) => MOBILE_MAIN.includes(l.href));
+  const more = [...LINKS.filter((l) => !MOBILE_MAIN.includes(l.href)), ...(isAdmin ? [ADMIN_LINK] : [])];
+  const moreActive = more.some((l) => isActive(pathname, l.href));
+  const tab = "group flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground transition-colors outline-none focus-visible:bg-muted";
+  const pill = (active: boolean) => cn("flex h-7 w-12 items-center justify-center rounded-full transition-all duration-300", active && "bg-primary/12");
+
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <ul className="grid h-16 grid-cols-7">
-        {LINKS.map(({ href, label, icon: Icon }) => {
+      <ul className="grid h-16 grid-cols-5">
+        {main.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground transition-colors outline-none focus-visible:bg-muted sm:text-[11px]",
-                  active && "font-medium text-primary",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-7 w-11 items-center justify-center rounded-full transition-all duration-300",
-                    active && "bg-primary/12",
-                  )}
-                >
+              <Link href={href} aria-current={active ? "page" : undefined} className={cn(tab, active && "font-medium text-primary")}>
+                <span className={pill(active)}>
                   <Icon className={cn("size-5.5 transition-transform duration-300", active && "scale-110")} />
                 </span>
                 <span className="max-w-full truncate px-0.5">{label}</span>
@@ -104,6 +103,28 @@ export function BottomNav() {
             </li>
           );
         })}
+        <li>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<button type="button" className={cn(tab, moreActive && "font-medium text-primary")} aria-label="More pages" />}>
+              <span className={pill(moreActive)}>
+                <MoreHorizontalIcon className="size-5.5" />
+              </span>
+              <span>More</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-52">
+              {more.map(({ href, label, icon: Icon }) => (
+                <DropdownMenuItem
+                  key={href}
+                  render={<Link href={href} />}
+                  className={cn("h-11 gap-3 text-base", isActive(pathname, href) && "text-primary")}
+                >
+                  <Icon className="size-5" />
+                  {label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </li>
       </ul>
     </nav>
   );

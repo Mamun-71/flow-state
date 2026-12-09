@@ -176,3 +176,16 @@ export function JobsIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Habits: a ring closing around a check, with a small leaf of growth. */
+export function HabitsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="13" r="7.5" {...tint} />
+      <path d="M18.5 13A7.5 7.5 0 1 1 11 5.5" />
+      <path d="m7.8 13 2.2 2.2 4.4-4.7" />
+      <path d="M15 5.5c1.2-2 3.4-2.8 5.5-2.5.2 2.2-.8 4.3-2.8 5.3-1.1.5-2.1.4-2.7.2" {...tint} />
+      <path d="M15 5.5c1.2-2 3.4-2.8 5.5-2.5.2 2.2-.8 4.3-2.8 5.3-1.1.5-2.1.4-2.7.2M15 8.5l2.5-2.5" />
+    </Icon>
+  );
+}
