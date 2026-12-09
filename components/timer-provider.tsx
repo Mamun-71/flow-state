@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useEffect, useOptimistic, useState } from "react";
+import { createContext, use, useEffect, useMemo, useOptimistic, useState } from "react";
 import type { RunningTimer } from "@/lib/data";
 import { dayOf } from "@/lib/dates";
 
@@ -48,59 +48,85 @@ export function TimerProvider({
   const [offset] = useState(() => serverNow - Date.now());
   const [tick, setTick] = useState(serverNow);
   const [docked, setDocked] = useState(false);
-  const now = () => Date.now() + offset;
 
   const [view, update] = useOptimistic<TimerView, (prev: TimerView) => TimerView>(
-    { running: serverRunning, frozen: {} },
+    useMemo(() => ({ running: serverRunning, frozen: {} }), [serverRunning]),
     (prev, fn) => fn(prev),
   );
 
+  // Tick once per second, lined up with the moment the shown second changes, so the
+  // digits never repeat or skip. Keyed on the start time (not the running object), so a
+  // data refresh doesn't restart it. Catches up at once when the tab or phone wakes.
+  const startedAt = view.running?.startedAt ?? null;
   useEffect(() => {
-    if (!view.running) return;
-    const update = () => setTick(Date.now() + offset);
-    const first = setTimeout(update, 0);
-    const id = setInterval(update, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
+    if (!startedAt) return;
+    const startMs = Date.parse(startedAt);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const tickAndSchedule = () => {
+      const nowMs = Date.now() + offset;
+      setTick(nowMs);
+      const intoSecond = (((nowMs - startMs) % 1000) + 1000) % 1000;
+      // Fire just after the next whole second of elapsed time.
+      timer = setTimeout(tickAndSchedule, 1000 - intoSecond + 20);
     };
-  }, [view.running, offset]);
+    const resync = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      tickAndSchedule();
+    };
 
-  const stopCurrent = (prev: TimerView): TimerView["frozen"] => {
-    if (!prev.running) return prev.frozen;
-    const seconds = Math.max(0, (now() - Date.parse(prev.running.startedAt)) / 1000);
-    const id = prev.running.task.id;
-    return { ...prev.frozen, [id]: (prev.frozen[id] ?? 0) + seconds };
-  };
+    timer = setTimeout(tickAndSchedule, 0);
+    document.addEventListener("visibilitychange", resync);
+    window.addEventListener("focus", resync);
+    window.addEventListener("pageshow", resync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resync);
+      window.removeEventListener("focus", resync);
+      window.removeEventListener("pageshow", resync);
+    };
+  }, [startedAt, offset]);
 
-  const value: TimerContextValue = {
-    ...view,
-    now,
-    docked,
-    setDocked,
-    optimisticStop: () => update((prev) => ({ running: null, frozen: stopCurrent(prev) })),
-    optimisticStart: (task) =>
-      update((prev) => {
-        if (prev.running?.task.id === task.id) return prev;
-        const frozen = stopCurrent(prev);
-        return {
-          frozen,
-          running: {
-            sessionId: "optimistic",
-            startedAt: new Date(now()).toISOString(),
-            previousSeconds: task.previousSeconds + (frozen[task.id] ?? 0),
-            todaySeconds: (task.todaySeconds ?? 0) + (frozen[task.id] ?? 0),
-            todayDate: dayOf(now()),
-            task: {
-              id: task.id,
-              title: task.title,
-              estimated_minutes: task.estimated_minutes,
-              categoryColor: task.categoryColor,
+  // Built once per change of the timer state (not every second), so components that
+  // only need to know which task is running don't re-render on each tick.
+  const value = useMemo<TimerContextValue>(() => {
+    const now = () => Date.now() + offset;
+    const stopCurrent = (prev: TimerView): TimerView["frozen"] => {
+      if (!prev.running) return prev.frozen;
+      const seconds = Math.max(0, (now() - Date.parse(prev.running.startedAt)) / 1000);
+      const id = prev.running.task.id;
+      return { ...prev.frozen, [id]: (prev.frozen[id] ?? 0) + seconds };
+    };
+    return {
+      ...view,
+      now,
+      docked,
+      setDocked,
+      optimisticStop: () => update((prev) => ({ running: null, frozen: stopCurrent(prev) })),
+      optimisticStart: (task) =>
+        update((prev) => {
+          if (prev.running?.task.id === task.id) return prev;
+          const frozen = stopCurrent(prev);
+          return {
+            frozen,
+            running: {
+              sessionId: "optimistic",
+              startedAt: new Date(now()).toISOString(),
+              previousSeconds: task.previousSeconds + (frozen[task.id] ?? 0),
+              todaySeconds: (task.todaySeconds ?? 0) + (frozen[task.id] ?? 0),
+              todayDate: dayOf(now()),
+              task: {
+                id: task.id,
+                title: task.title,
+                estimated_minutes: task.estimated_minutes,
+                categoryColor: task.categoryColor,
+              },
             },
-          },
-        };
-      }),
-  };
+          };
+        }),
+    };
+  }, [view, docked, offset, update]);
 
   return (
     <TimerContext value={value}>

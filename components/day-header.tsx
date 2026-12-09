@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, TrophyIcon } from "lucide-react";
 import { useElapsed } from "@/hooks/use-elapsed";
-import { useNow } from "@/components/timer-provider";
+import { useNow, useTimer } from "@/components/timer-provider";
 import { ActualIcon, TodayIcon } from "@/components/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TZ, addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import { formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import type { AllTime } from "@/lib/data";
 
 type Props = {
   date: string;
@@ -19,6 +20,8 @@ type Props = {
   trackedSeconds: number;
   runningSince: string | null;
   runningCountedSeconds: number;
+  /** Lifetime totals; shown on Today only. */
+  allTime?: AllTime;
 };
 
 function greeting(hour: number) {
@@ -28,7 +31,7 @@ function greeting(hour: number) {
   return "Good evening";
 }
 
-export function DayHeader({ date, today, trackedSeconds, runningSince, runningCountedSeconds }: Props) {
+export function DayHeader({ date, today, trackedSeconds, runningSince, runningCountedSeconds, allTime }: Props) {
   const router = useRouter();
   const now = useNow();
   // Swap the server's snapshot of the running session for a live value.
@@ -78,9 +81,52 @@ export function DayHeader({ date, today, trackedSeconds, runningSince, runningCo
           </div>
         </div>
       </div>
-      <ProgressSummary trackedMinutes={tracked / 60} running={Boolean(runningSince)} isToday={isToday} />
+      <div className="grid gap-3 sm:grid-cols-2 lg:flex">
+        <ProgressSummary trackedMinutes={tracked / 60} running={Boolean(runningSince)} isToday={isToday} />
+        {allTime && <AllTimeCard allTime={allTime} />}
+      </div>
     </div>
   );
+}
+
+/** Every minute ever tracked, live while a timer runs. */
+function AllTimeCard({ allTime }: { allTime: AllTime }) {
+  const { running, frozen } = useTimer();
+  const justStopped = Object.values(frozen).reduce((a, b) => a + b, 0);
+  const base = allTime.closedSeconds + justStopped;
+  const avg = allTime.activeDays ? allTime.closedSeconds / allTime.activeDays : 0;
+
+  return (
+    <div className="flex items-center gap-4 rounded-3xl border bg-gradient-to-br from-card via-card to-status-done/[0.08] p-4 pr-6 shadow-sm transition-shadow duration-300 hover:shadow-md lg:min-w-72">
+      <div className="relative flex size-16 shrink-0 items-center justify-center" aria-hidden="true">
+        <span className="absolute inset-0 rounded-full bg-status-done/12 ring-1 ring-status-done/20" />
+        <TrophyIcon className="relative size-7 text-status-done" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">All time</p>
+        <p className="text-3xl leading-tight font-bold tracking-tight tabular-nums">
+          {running ? <LiveTotal base={base} startedAt={running.startedAt} /> : formatHoursMinutes(base)}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
+          {allTime.since
+            ? `${allTime.activeDays} ${allTime.activeDays === 1 ? "day" : "days"} · ${formatHoursMinutes(avg)} avg · since ${formatDate(allTime.since, "d MMM yyyy")}`
+            : "Nothing tracked yet"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function LiveTotal({ base, startedAt }: { base: number; startedAt: string }) {
+  const live = useElapsed(startedAt);
+  return <>{formatHoursMinutes(base + live)}</>;
+}
+
+/** 90061 s → "25h 1m"; under an hour → "45m". */
+function formatHoursMinutes(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const h = Math.floor(m / 60);
+  return h ? `${h.toLocaleString()}h ${m % 60}m` : `${m}m`;
 }
 
 /**

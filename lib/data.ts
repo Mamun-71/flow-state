@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, dayStart, secondsOnDay, splitByDay, todayStr } from "@/lib/dates";
+import { addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
 import type { AdminUserRow, Category, Profile, Subcategory, Task, TimeSession } from "@/lib/database.types";
 
@@ -90,15 +90,33 @@ export async function getRunningTimer(): Promise<RunningTimer | null> {
   };
 }
 
-async function withSessions(tasks: Task[]): Promise<TaskView[]> {
+/** Supabase returns at most 1000 rows per request: read page after page until the end. */
+async function readAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const SIZE = 1000;
+  const rows: T[] = [];
+  for (let from = 0; ; from += SIZE) {
+    const { data, error } = await page(from, from + SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < SIZE) return rows;
+  }
+}
+
+async function withSessions(tasks: Task[], preloaded?: TimeSession[]): Promise<TaskView[]> {
   if (tasks.length === 0) return [];
-  const supabase = await createClient();
-  const { data: sessions, error } = await supabase
-    .from("time_sessions")
-    .select("*")
-    .in("task_id", tasks.map((t) => t.id))
-    .order("started_at", { ascending: false });
-  if (error) throw error;
+  let sessions = preloaded;
+  if (!sessions) {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("time_sessions")
+      .select("*")
+      .in("task_id", tasks.map((t) => t.id))
+      .order("started_at", { ascending: false });
+    if (error) throw error;
+    sessions = data;
+  }
 
   const byTask = new Map<string, TimeSession[]>();
   for (const s of sessions) {
@@ -217,31 +235,52 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
   return data ?? [];
 }
 
-export const TASKS_PAGE_SIZE = 12;
-
-export type TaskPage = { tasks: TaskView[]; total: number; page: number; pageCount: number };
-
-/** Every task, newest planned date first, one page at a time. */
-export async function getTaskPage(page: number): Promise<TaskPage> {
+/** Every task with its sessions, most recently planned first (the Tasks page groups them). */
+export async function getAllTasks(): Promise<TaskView[]> {
   const supabase = await createClient();
-  const from = (page - 1) * TASKS_PAGE_SIZE;
-  const { data, count, error } = await supabase
-    .from("tasks")
-    .select(TASK_SELECT, { count: "exact" })
-    .order("planned_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range(from, from + TASKS_PAGE_SIZE - 1);
-  if (error?.code === "PGRST103") {
-    // Page past the end: report the real total so the page can redirect.
-    const { count: total } = await supabase.from("tasks").select("id", { count: "exact", head: true });
-    return { tasks: [], total: total ?? 0, page, pageCount: Math.max(1, Math.ceil((total ?? 0) / TASKS_PAGE_SIZE)) };
+  const [tasks, sessions] = await Promise.all([
+    readAll<Task>((from, to) =>
+      supabase
+        .from("tasks")
+        .select(TASK_SELECT)
+        .order("planned_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(from, to)
+        .overrideTypes<Task[], { merge: false }>(),
+    ),
+    readAll<TimeSession>((from, to) =>
+      supabase.from("time_sessions").select("*").order("started_at", { ascending: false }).range(from, to),
+    ),
+  ]);
+  return withSessions(tasks, sessions);
+}
+
+export type AllTime = {
+  /** Seconds from every finished session (the client adds a running one live). */
+  closedSeconds: number;
+  /** Days with at least a minute of tracked time. */
+  activeDays: number;
+  /** Day of the first session, or null if nothing is tracked yet. */
+  since: string | null;
+};
+
+/** Lifetime totals across every session. */
+export async function getAllTime(): Promise<AllTime> {
+  const supabase = await createClient();
+  const rows = await readAll<{ started_at: string; ended_at: string | null }>((from, to) =>
+    supabase.from("time_sessions").select("started_at, ended_at").not("ended_at", "is", null).order("started_at").range(from, to),
+  );
+  const perDay = new Map<string, number>();
+  let closedSeconds = 0;
+  for (const s of rows) {
+    closedSeconds += sessionSeconds(s.started_at, s.ended_at);
+    for (const part of splitByDay(new Date(s.started_at), new Date(s.ended_at!))) {
+      perDay.set(part.day, (perDay.get(part.day) ?? 0) + part.seconds);
+    }
   }
-  if (error) throw error;
-  const total = count ?? 0;
   return {
-    tasks: await withSessions(data as Task[]),
-    total,
-    page,
-    pageCount: Math.max(1, Math.ceil(total / TASKS_PAGE_SIZE)),
+    closedSeconds,
+    activeDays: [...perDay.values()].filter((s) => s >= 60).length,
+    since: rows[0] ? dayOf(rows[0].started_at) : null,
   };
 }

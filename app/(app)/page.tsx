@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DayHeader } from "@/components/day-header";
 import { PrepPulse } from "@/components/prep-pulse";
 import { TaskBoard } from "@/components/task-board";
-import { getCategories, getDayBoard } from "@/lib/data";
+import { getAllTime, getCategories, getDayBoard } from "@/lib/data";
 import { isDateStr, secondsOnDay, todayStr } from "@/lib/dates";
 import { getPrepPulse } from "@/lib/pulse";
 
@@ -14,10 +14,11 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const date = isDateStr(dateParam) ? dateParam : today;
   const isToday = date === today;
 
-  const [board, categories, pulse] = await Promise.all([
+  const [board, categories, pulse, allTime] = await Promise.all([
     getDayBoard(date, isToday),
     getCategories(),
     isToday ? getPrepPulse(today) : Promise.resolve(null),
+    isToday ? getAllTime() : Promise.resolve(undefined),
   ]);
 
   return (
@@ -28,6 +29,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         trackedSeconds={board.trackedSeconds}
         runningSince={board.runningSince}
         runningCountedSeconds={board.runningCountedSeconds}
+        allTime={allTime}
       />
       {pulse && (
         <PrepPulse

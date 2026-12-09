@@ -200,3 +200,32 @@ export async function moveTasksToDate(ids: string[], date: string): Promise<Acti
   refresh();
   return { ok: true };
 }
+
+/**
+ * Change status straight from a list. Done stops the task's timer; To Do pauses it;
+ * In Progress just moves it (press play to start the timer).
+ */
+export async function changeTaskStatus(id: string, status: TaskStatus): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success || !statusSchema.safeParse(status).success) return fail("Invalid task");
+  const { supabase } = await requireUser();
+
+  if (status === "done") {
+    const { error } = await supabase.rpc("complete_task", { p_task_id: id });
+    if (error) return fromDbError(error, "Couldn't mark the task as done.");
+  } else {
+    if (status === "todo") {
+      const { data: running } = await supabase
+        .from("time_sessions")
+        .select("id")
+        .eq("task_id", id)
+        .is("ended_at", null)
+        .maybeSingle();
+      if (running) await supabase.rpc("pause_timer");
+    }
+    const { error } = await supabase.from("tasks").update({ status, completed_at: null }).eq("id", id);
+    if (error) return fromDbError(error, "Couldn't change the status.");
+  }
+
+  refresh();
+  return { ok: true };
+}
