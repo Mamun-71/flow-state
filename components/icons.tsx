@@ -235,3 +235,16 @@ export function NotesIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Weekly review: a week strip with rising days and a check. */
+export function ReviewIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4" width="17" height="16.5" rx="3.5" {...tint} />
+      <rect x="3.5" y="4" width="17" height="16.5" rx="3.5" />
+      <path d="M7.5 16.5v-2M10.5 16.5v-4M13.5 16.5v-3" />
+      <path d="m15.5 10 1.5 1.5L20 8" />
+      <path d="M3.5 8.5h8" />
+    </Icon>
+  );
+}

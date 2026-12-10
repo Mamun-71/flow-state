@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DayHeader } from "@/components/day-header";
 import { PrepPulse } from "@/components/prep-pulse";
+import { ReviewPrompt } from "@/components/review-prompt";
 import { TaskBoard } from "@/components/task-board";
 import { getCategories, getDayBoard } from "@/lib/data";
 import { isDateStr, secondsOnDay, todayStr } from "@/lib/dates";
@@ -27,6 +28,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         today={today}
         trackedSeconds={board.trackedSeconds}
       />
+      {isToday && <ReviewPrompt today={today} />}
       {pulse && (
         <PrepPulse
           pulse={pulse}

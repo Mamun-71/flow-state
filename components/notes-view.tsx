@@ -12,14 +12,9 @@ import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { Note } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
+import { MOOD_STYLES } from "@/lib/moods";
 
-export const MOODS = [
-  { value: 1, label: "Rough", icon: AngryIcon, color: "text-rose-500", bg: "bg-rose-500" },
-  { value: 2, label: "Low", icon: FrownIcon, color: "text-orange-500", bg: "bg-orange-500" },
-  { value: 3, label: "Okay", icon: MehIcon, color: "text-amber-500", bg: "bg-amber-500" },
-  { value: 4, label: "Good", icon: SmileIcon, color: "text-lime-600 dark:text-lime-400", bg: "bg-lime-500" },
-  { value: 5, label: "Great", icon: LaughIcon, color: "text-emerald-500", bg: "bg-emerald-500" },
-] as const;
+export const MOODS = MOOD_STYLES.map((m, i) => ({ ...m, icon: [AngryIcon, FrownIcon, MehIcon, SmileIcon, LaughIcon][i] }));
 
 /** #hashtags in the text are the note's tags (like Bear). */
 export function tagsOf(body: string): string[] {

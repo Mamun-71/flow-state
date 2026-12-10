@@ -11,12 +11,13 @@ import { HabitQuickAdd } from "@/components/habit-quick-add";
 import { FlameIcon, HabitsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { EDIT_WINDOW_DAYS, PRAYERS, daysLabel, isScheduled, type DayMark } from "@/lib/habit-rules";
+import { EDIT_WINDOW_DAYS, EVERY_DAY, PRAYERS, daysLabel, isScheduled } from "@/lib/habit-rules";
 import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { HabitView } from "@/lib/habits";
 import type { Habit } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
+import { MARK_CLASS, MARK_LABEL } from "@/lib/habit-marks";
 
 const KIND_LABEL = { prayer: "Five prayers", do: "Do", avoid: "Avoid" } as const;
 
@@ -204,25 +205,6 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
   );
 }
 
-const MARK_CLASS: Record<DayMark, string> = {
-  kept: "bg-status-done",
-  partial: "bg-status-done/40",
-  rest: "bg-muted-foreground/25",
-  missed: "bg-destructive/45",
-  none: "bg-muted-foreground/15",
-  open: "bg-muted ring-1 ring-inset ring-border",
-  off: "bg-transparent",
-};
-const MARK_LABEL: Record<DayMark, string> = {
-  kept: "kept",
-  partial: "partly done",
-  rest: "rest day",
-  missed: "missed",
-  none: "not marked",
-  open: "not marked yet",
-  off: "not scheduled",
-};
-
 function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
   const s = habit.stats;
   const color = habit.color ?? "var(--primary)";
@@ -238,7 +220,7 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
           </h3>
           <p className="text-xs text-muted-foreground">
             {KIND_LABEL[habit.kind]}
-            {habit.kind === "do" && habit.target > 1 ? ` · ${habit.target}${habit.unit ? ` ${habit.unit}` : ""} a day` : ""} · {daysLabel(habit.days)}
+            {habit.kind === "do" && habit.target > 1 ? `, ${habit.target}${habit.unit ? ` ${habit.unit}` : ""} a day` : ""}, {habit.days === EVERY_DAY ? "every day" : daysLabel(habit.days)}
           </p>
         </div>
         <DropdownMenu>
@@ -290,7 +272,7 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
           </span>
         )}
         {s.scheduledDays > 0 && (
-          <span className="text-muted-foreground tabular-nums"> · {Math.round((s.keptDays / s.scheduledDays) * 100)}% overall</span>
+          <span className="text-muted-foreground tabular-nums">, {Math.round((s.keptDays / s.scheduledDays) * 100)}% overall</span>
         )}
       </p>
 

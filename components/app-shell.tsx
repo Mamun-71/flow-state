@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { HabitsIcon, MoneyIcon, NotesIcon, SettingsIcon, StudyIcon, TodoIcon, UsersIcon } from "@/components/icons";
+import { HabitsIcon, MoneyIcon, NotesIcon, ReviewIcon, SettingsIcon, StudyIcon, TodoIcon, UsersIcon } from "@/components/icons";
 import { MODULES, isLinkActive, moduleOf, type ModuleDef, type ModuleId } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +73,7 @@ export function AppShell({
       </aside>
 
       <div className="module-glow flex min-w-0 flex-1 flex-col">
-        <MobileTopBar isAdmin={isAdmin} name={name} pathname={pathname} title={mod?.label ?? (pathname.startsWith("/admin") ? "Users" : "Settings")} />
+        <MobileTopBar isAdmin={isAdmin} name={name} pathname={pathname} title={mod?.label ?? (pathname.startsWith("/admin") ? "Users" : pathname.startsWith("/review") ? "Weekly review" : "Settings")} />
         {mod?.children && <ModuleTabs mod={mod} pathname={pathname} />}
         {timer}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-40 md:px-8 md:pt-9 md:pb-16">{children}</main>
@@ -99,6 +99,7 @@ function SidebarContent({
 }) {
   const current = moduleOf(pathname);
   const footer = [
+    { href: "/review", label: "Weekly review", icon: ReviewIcon },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
     ...(isAdmin ? [{ href: "/admin/users", label: "Users", icon: UsersIcon }] : []),
   ];
