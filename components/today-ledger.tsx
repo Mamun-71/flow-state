@@ -47,7 +47,7 @@ export function TodayLedger({ streak, week }: PrepPulse) {
       {/* Studied today: the page's headline, with seconds */}
       <div className="col-span-2 flex flex-col p-5 md:p-6 lg:col-span-1">
         <p className="text-sm text-muted-foreground">Studied today</p>
-        <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">{formatDuration(live.today)}</p>
+        <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] whitespace-nowrap tabular-nums md:text-6xl lg:text-5xl 2xl:text-6xl">{formatDuration(live.today)}</p>
         <p className="mt-auto flex items-center gap-1.5 pt-4 text-xs text-muted-foreground">
           {running ? (
             <>
