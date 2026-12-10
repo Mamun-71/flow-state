@@ -168,7 +168,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
       {summary.total > 0 && (
         <div className="grid gap-3 lg:grid-cols-3">
           <UpcomingExams exams={data.upcoming} className="lg:col-span-2" />
-          <Pipeline byStatus={summary.byStatus} total={summary.total} />
+          <Pipeline byStatus={summary.byStatus} />
         </div>
       )}
 
@@ -395,9 +395,9 @@ function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?
 }
 
 /** How many applications sit at each stage, as one stacked bar. */
-function Pipeline({ byStatus, total }: { byStatus: Record<JobStatus, number>; total: number }) {
+function Pipeline({ byStatus }: { byStatus: Record<JobStatus, number> }) {
   const rows = [
-    ...STAGES.map((s, i) => ({ key: s, label: STATUS_LABEL[s], color: `color-mix(in oklch, var(--primary) ${35 + i * 20}%, var(--card))` })),
+    ...STAGES.map((s, i) => ({ key: s, label: STATUS_LABEL[s], color: `color-mix(in oklch, var(--primary) ${[45, 62, 80, 100][i]}%, var(--card))` })),
     { key: "not_appeared" as JobStatus, label: STATUS_LABEL.not_appeared, color: "var(--status-todo)" },
   ].map((r) => ({ ...r, count: byStatus[r.key] }));
 
@@ -409,9 +409,9 @@ function Pipeline({ byStatus, total }: { byStatus: Record<JobStatus, number>; to
         </span>
         Pipeline
       </div>
-      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+      <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         {rows.map((r) =>
-          r.count ? <div key={r.key} className="bar-grow-x h-full" style={{ width: `${(r.count / (total || 1)) * 100}%`, backgroundColor: r.color }} /> : null,
+          r.count ? <div key={r.key} className="bar-grow-x h-full" style={{ flexGrow: r.count, backgroundColor: r.color }} /> : null,
         )}
       </div>
       <ul className="mt-3 grid gap-1.5">

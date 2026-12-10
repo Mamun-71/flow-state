@@ -22,10 +22,10 @@ export function PageSkeleton({ body, ledger = true, narrow = false }: { body: Sk
 function HeaderSkeleton() {
   return (
     <div className="flex items-center gap-3.5">
-      <Skeleton className="size-12 rounded-2xl" />
+      <Skeleton className="size-12 rounded-2xl bg-foreground/[0.07]" />
       <div className="grid gap-2">
-        <Skeleton className="h-7 w-44 md:h-8" />
-        <Skeleton className="h-4 w-64 max-w-[60vw]" />
+        <Skeleton className="h-7 w-44 bg-foreground/[0.07] md:h-8" />
+        <Skeleton className="h-4 w-64 max-w-[60vw] bg-foreground/[0.07]" />
       </div>
     </div>
   );
@@ -35,10 +35,10 @@ function DayHeaderSkeleton() {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="grid gap-2.5">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-10 w-56 md:h-12" />
+        <Skeleton className="h-4 w-40 bg-foreground/[0.07]" />
+        <Skeleton className="h-10 w-56 bg-foreground/[0.07] md:h-12" />
       </div>
-      <Skeleton className="h-10 w-64 rounded-xl" />
+      <Skeleton className="h-10 w-64 rounded-xl bg-foreground/[0.07]" />
     </div>
   );
 }
@@ -114,8 +114,8 @@ function Body({ kind }: { kind: SkeletonBody }) {
       return (
         <>
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <Skeleton className="h-10 w-80 max-w-full rounded-xl" />
-            <Skeleton className="h-10 rounded-xl md:ml-auto md:w-64" />
+            <Skeleton className="h-10 w-80 max-w-full rounded-xl bg-foreground/[0.07]" />
+            <Skeleton className="h-10 rounded-xl bg-foreground/[0.07] md:ml-auto md:w-64" />
           </div>
           <Rows n={6} />
           <Rows n={3} />
@@ -124,7 +124,7 @@ function Body({ kind }: { kind: SkeletonBody }) {
     case "board":
       return (
         <>
-          <Skeleton className="h-12 rounded-2xl" />
+          <Skeleton className="h-12 rounded-2xl bg-foreground/[0.07]" />
           <div className="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-6">
             <div className="hidden gap-1.5 md:grid md:content-start">
               {[0, 1, 2, 3, 4].map((i) => (
@@ -139,8 +139,8 @@ function Body({ kind }: { kind: SkeletonBody }) {
       return (
         <div className="grid gap-4 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-6">
           <div className="grid content-start gap-3">
-            <Skeleton className="h-11 rounded-xl" />
-            <Skeleton className="h-9 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl bg-foreground/[0.07]" />
+            <Skeleton className="h-9 rounded-xl bg-foreground/[0.07]" />
             <Rows n={4} />
           </div>
           <Skeleton className="hidden min-h-[60dvh] rounded-3xl md:block" />
