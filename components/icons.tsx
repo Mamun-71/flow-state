@@ -248,3 +248,15 @@ export function ReviewIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Search across every module. */
+export function FindIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="10.5" cy="10.5" r="6.5" {...tint} />
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+      <path d="M8 8.5a3.2 3.2 0 0 1 2.5-1.2" />
+    </Icon>
+  );
+}

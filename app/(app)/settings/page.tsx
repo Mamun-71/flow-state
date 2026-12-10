@@ -54,17 +54,25 @@ export default async function SettingsPage() {
         <ThemePicker />
       </Section>
 
-      <Section title="Backup" description="Download all your categories, tasks and time sessions.">
-        <div className="flex flex-wrap gap-2">
-          <a href="/api/export?format=json" className={cn(buttonVariants({ variant: "outline" }), "h-9")} download>
+      <Section title="Backup" description="Everything you've saved, in every module. The full backup is one file you can keep; the spreadsheets are easier to read.">
+        <div className="grid gap-3">
+          <a href="/api/export?format=json" className={cn(buttonVariants(), "h-9 w-fit")} download>
             <DownloadIcon /> Full backup (JSON)
           </a>
-          <a href="/api/export?format=csv&table=tasks" className={cn(buttonVariants({ variant: "outline" }), "h-9")} download>
-            <DownloadIcon /> Tasks (CSV)
-          </a>
-          <a href="/api/export?format=csv&table=sessions" className={cn(buttonVariants({ variant: "outline" }), "h-9")} download>
-            <DownloadIcon /> Time sessions (CSV)
-          </a>
+          <div className="flex flex-wrap gap-2" aria-label="Spreadsheets (CSV)">
+            {[
+              ["tasks", "Tasks"],
+              ["sessions", "Study sessions"],
+              ["transactions", "Transactions"],
+              ["todos", "To-dos"],
+              ["notes", "Notes"],
+              ["jobs", "Job applications"],
+            ].map(([table, label]) => (
+              <a key={table} href={`/api/export?format=csv&table=${table}`} className={cn(buttonVariants({ variant: "outline" }), "h-9")} download>
+                <DownloadIcon /> {label} (CSV)
+              </a>
+            ))}
+          </div>
         </div>
       </Section>
 

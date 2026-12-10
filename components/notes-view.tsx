@@ -25,10 +25,11 @@ function titleOf(n: Pick<Note, "title" | "body">) {
   return n.title.trim() || n.body.trim().split("\n")[0].slice(0, 80) || "Untitled";
 }
 
-export function NotesView({ notes: initial, today }: { notes: Note[]; today: string }) {
+export function NotesView({ notes: initial, today, openId }: { notes: Note[]; today: string; openId?: string }) {
   const [notes, setNotes] = useState(initial);
-  const [selectedId, setSelectedId] = useState<string | null>(() => initial.find((n) => n.day === today)?.id ?? initial[0]?.id ?? null);
-  const [mobileEditing, setMobileEditing] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(() => (openId && initial.some((n) => n.id === openId) ? openId : (initial.find((n) => n.day === today)?.id ?? initial[0]?.id ?? null)));
+  // Opened from search: go straight to the note on a phone too.
+  const [mobileEditing, setMobileEditing] = useState(() => Boolean(openId && initial.some((n) => n.id === openId)));
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [creating, startCreate] = useTransition();

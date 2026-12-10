@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { HabitsIcon, MoneyIcon, NotesIcon, ReviewIcon, SettingsIcon, StudyIcon, TodoIcon, UsersIcon } from "@/components/icons";
+import { FindIcon, HabitsIcon, MoneyIcon, NotesIcon, ReviewIcon, SettingsIcon, StudyIcon, TodoIcon, UsersIcon } from "@/components/icons";
 import { MODULES, isLinkActive, moduleOf, type ModuleDef, type ModuleId } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,7 @@ export function AppShell({
   const current = moduleOf(pathname);
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   const mod = MODULES.find((m) => m.id === current);
+  useSearchShortcut();
 
   return (
     <div data-module={current ?? "study"} className="flex min-h-dvh">
@@ -73,7 +74,7 @@ export function AppShell({
       </aside>
 
       <div className="module-glow flex min-w-0 flex-1 flex-col">
-        <MobileTopBar isAdmin={isAdmin} name={name} pathname={pathname} title={mod?.label ?? (pathname.startsWith("/admin") ? "Users" : pathname.startsWith("/review") ? "Weekly review" : "Settings")} />
+        <MobileTopBar isAdmin={isAdmin} name={name} pathname={pathname} title={mod?.label ?? (pathname.startsWith("/admin") ? "Users" : pathname.startsWith("/review") ? "Weekly review" : pathname.startsWith("/search") ? "Search" : "Settings")} />
         {mod?.children && <ModuleTabs mod={mod} pathname={pathname} />}
         {timer}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-40 md:px-8 md:pt-9 md:pb-16">{children}</main>
@@ -99,6 +100,7 @@ function SidebarContent({
 }) {
   const current = moduleOf(pathname);
   const footer = [
+    { href: "/search", label: "Search", icon: FindIcon },
     { href: "/review", label: "Weekly review", icon: ReviewIcon },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
     ...(isAdmin ? [{ href: "/admin/users", label: "Users", icon: UsersIcon }] : []),
@@ -261,8 +263,15 @@ function MobileTopBar({ isAdmin, name, pathname, title }: { isAdmin: boolean; na
       <Logo withText={false} />
       <span className="font-heading text-base font-semibold tracking-tight">{title}</span>
       <Link
+        href="/search"
+        className="ml-auto flex size-10 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-label="Search"
+      >
+        <FindIcon className="size-5" />
+      </Link>
+      <Link
         href="/settings"
-        className="ml-auto flex size-9 items-center justify-center rounded-full bg-[#1d2b4c] font-heading text-sm font-semibold text-[#f3efe3] ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex size-9 items-center justify-center rounded-full bg-[#1d2b4c] font-heading text-sm font-semibold text-[#f3efe3] ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-label={`Settings (signed in as ${name})`}
       >
         {name.trim().charAt(0).toUpperCase() || "?"}
@@ -330,4 +339,27 @@ function MobileTabBar({ pathname, current }: { pathname: string; current: Module
       </ul>
     </nav>
   );
+}
+
+/** Ctrl+K (or Cmd+K), or "/" outside a text field, opens Search from anywhere. */
+function useSearchShortcut() {
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      const combo = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k";
+      const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !typing;
+      if (!combo && !slash) return;
+      e.preventDefault();
+      if (window.location.pathname === "/search") {
+        const box = document.querySelector<HTMLInputElement>('input[name="q"]');
+        box?.focus();
+        box?.select();
+      } else router.push("/search");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
 }

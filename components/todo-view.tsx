@@ -17,7 +17,7 @@ import type { Todo } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
-type View = "today" | "upcoming" | "anytime" | "all" | "done";
+export type View = "today" | "upcoming" | "anytime" | "all" | "done";
 type Change = { type: "toggle"; id: string; done: boolean } | { type: "remove"; id: string } | { type: "add"; todo: Todo };
 
 const VIEWS: { id: View; label: string; hint: string }[] = [
@@ -32,13 +32,13 @@ function byPriority(a: Todo, b: Todo) {
   return b.priority - a.priority || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.created_at.localeCompare(b.created_at);
 }
 
-export function TodoView({ todos: serverTodos, today }: { todos: Todo[]; today: string }) {
+export function TodoView({ todos: serverTodos, today, initialView = "today" }: { todos: Todo[]; today: string; initialView?: View }) {
   const [todos, change] = useOptimistic(serverTodos, (list, c: Change) => {
     if (c.type === "add") return [c.todo, ...list];
     if (c.type === "remove") return list.filter((t) => t.id !== c.id);
     return list.map((t) => (t.id === c.id ? { ...t, completed_at: c.done ? new Date().toISOString() : null } : t));
   });
-  const [view, setView] = useState<View>("today");
+  const [view, setView] = useState<View>(initialView);
   const [editing, setEditing] = useState<Todo | null>(null);
 
   const open = todos.filter((t) => !t.completed_at);
