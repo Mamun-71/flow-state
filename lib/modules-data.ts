@@ -25,7 +25,7 @@ export async function getTodos(): Promise<Ready<{ todos: Todo[]; repeatReady: bo
 }
 
 /** Every note, newest day first (the editor loads the body from here too). */
-export async function getNotes(): Promise<Ready<{ notes: Note[] }>> {
+export async function getNotes(): Promise<Ready<{ notes: Note[]; emotionReady: boolean }>> {
   const supabase = await createClient();
   const probe = await supabase.from("notes").select("id").limit(1);
   if (missingTable(probe.error)) return { ready: false };
@@ -33,5 +33,7 @@ export async function getNotes(): Promise<Ready<{ notes: Note[] }>> {
   const notes = await readAll<Note>((a, b) =>
     supabase.from("notes").select("*").order("day", { ascending: false }).order("updated_at", { ascending: false }).range(a, b),
   );
-  return { ready: true, notes };
+  // The emotion column comes with 010_habit_kinds_emotions.sql.
+  const emotionReady = !(await supabase.from("notes").select("emotion").limit(1)).error;
+  return { ready: true, notes, emotionReady };
 }

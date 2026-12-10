@@ -6,13 +6,17 @@ import { requireUser } from "@/lib/supabase/server";
 import { fail, fromDbError, fromZodError, type ActionResult } from "@/lib/action-result";
 import { dateSchema, idSchema } from "@/lib/validation";
 import { todayStr } from "@/lib/dates";
-import { EDIT_WINDOW_DAYS, PRAYERS, REST_DAYS_PER_MONTH, canEditDay, statusFor, type PrayerDetail } from "@/lib/habit-rules";
+import { EDIT_WINDOW_DAYS, MAX_UNITS, REST_DAYS_PER_MONTH, canEditDay, statusFor } from "@/lib/habit-rules";
 
 const habitSchema = z
   .object({
     name: z.string().trim().min(1, "Give the habit a name").max(80, "Up to 80 characters"),
-    kind: z.enum(["prayer", "do", "avoid"]),
-    target: z.coerce.number().int().min(1, "At least 1").max(10000),
+    kind: z.enum(["units", "check", "avoid"]),
+    // Do by unit: each unit's name, e.g. Fajr, Dhuhr… or 1, 2, 3…
+    units: z
+      .array(z.string().trim().min(1, "Name every unit").max(20, "Up to 20 characters a unit"))
+      .max(MAX_UNITS, `Up to ${MAX_UNITS} units`)
+      .optional(),
     unit: z
       .string()
       .trim()
@@ -26,11 +30,14 @@ const habitSchema = z
       .nullable()
       .optional(),
   })
+  .superRefine((v, ctx) => {
+    if (v.kind === "units" && (v.units?.length ?? 0) < 1) ctx.addIssue({ code: "custom", path: ["units"], message: "Add at least one unit" });
+  })
   .transform((v) => ({
     ...v,
-    // Prayers are always all five; "avoid" is a clean day or not.
-    target: v.kind === "do" ? v.target : v.kind === "prayer" ? PRAYERS.length : 1,
-    unit: v.kind === "do" ? v.unit : null,
+    units: v.kind === "units" ? v.units! : null,
+    target: v.kind === "units" ? v.units!.length : 1,
+    unit: v.kind === "units" ? v.unit : null,
   }));
 export type HabitInput = z.input<typeof habitSchema>;
 
@@ -83,15 +90,14 @@ export async function deleteHabit(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-const prayerMark = z.enum(["on_time", "late", "missed"]);
 const logSchema = z.object({
   habitId: idSchema,
   day: dateSchema,
   /** "rest" (planned day off) or "missed" set directly; otherwise the status comes from the entry. */
   mark: z.enum(["rest", "missed"]).optional(),
-  value: z.number().int().min(0).max(10000).optional(),
-  // partialRecord: unmarked prayers are simply missing (z.record with enum keys needs all five).
-  detail: z.partialRecord(z.enum(PRAYERS.map((p) => p.key) as [string, ...string[]]), prayerMark).optional(),
+  // Do by unit: positions of the units done. Do by check: checked. Avoid: clean or not.
+  done: z.array(z.number().int().min(0).max(MAX_UNITS - 1)).max(MAX_UNITS).optional(),
+  checked: z.boolean().optional(),
   clean: z.boolean().optional(),
 });
 export type HabitLogInput = z.input<typeof logSchema>;
@@ -108,12 +114,12 @@ export async function logHabit(input: HabitLogInput): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const { data: habit, error: habitError } = await supabase
     .from("habits")
-    .select("id, kind, target")
+    .select("id, kind, units")
     .eq("id", v.habitId)
     .single();
   if (habitError) return fromDbError(habitError, "Couldn't find the habit.");
 
-  let next: { status: "kept" | "partial" | "missed" | "rest"; value: number } | null;
+  let next: { status: "kept" | "partial" | "missed" | "rest"; value: number; detail: { done?: number[] } } | null;
   if (v.mark === "rest") {
     const [y, m] = v.day.split("-").map(Number);
     const monthStart = `${v.day.slice(0, 7)}-01`;
@@ -129,11 +135,11 @@ export async function logHabit(input: HabitLogInput): Promise<ActionResult> {
     if ((count ?? 0) >= REST_DAYS_PER_MONTH) {
       return fail(`You've used this month's ${REST_DAYS_PER_MONTH} rest days for this habit.`);
     }
-    next = { status: "rest", value: 0 };
+    next = { status: "rest", value: 0, detail: {} };
   } else if (v.mark === "missed") {
-    next = { status: "missed", value: 0 };
+    next = { status: "missed", value: 0, detail: {} };
   } else {
-    next = statusFor(habit.kind, habit.target, { value: v.value, detail: v.detail as PrayerDetail | undefined, clean: v.clean });
+    next = statusFor(habit.kind, habit.units?.length ?? 0, { done: v.done, checked: v.checked, clean: v.clean });
   }
 
   if (!next) {
@@ -146,7 +152,7 @@ export async function logHabit(input: HabitLogInput): Promise<ActionResult> {
         day: v.day,
         status: next.status,
         value: next.value,
-        detail: habit.kind === "prayer" && !v.mark ? (v.detail ?? {}) : {},
+        detail: next.detail,
       },
       { onConflict: "habit_id,day" },
     );

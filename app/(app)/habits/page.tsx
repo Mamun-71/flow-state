@@ -24,19 +24,22 @@ export default async function HabitsPage({ searchParams }: PageProps<"/habits">)
       {overview.ready ? (
         <HabitsView active={overview.active} archived={overview.archived} day={day} today={today} />
       ) : (
-        <SetupNeeded />
+        <SetupNeeded script={overview.script} />
       )}
     </div>
   );
 }
 
-function SetupNeeded() {
+function SetupNeeded({ script }: { script: string }) {
+  const upgrade = script.startsWith("010");
   return (
     <div className="rounded-3xl border border-dashed bg-card/50 p-6 text-sm">
-      <p className="font-semibold">One step to turn on Habits</p>
+      <p className="font-semibold">{upgrade ? "One step to switch on the new habit kinds" : "One step to turn on Habits"}</p>
       <p className="mt-1 text-muted-foreground">
-        In Supabase → SQL Editor, run <code className="rounded bg-muted px-1.5 py-0.5">supabase/007_habits.sql</code> once, then
-        reload this page. It only adds new tables; nothing existing changes.
+        In Supabase → SQL Editor, run <code className="rounded bg-muted px-1.5 py-0.5">supabase/{script}</code> once, then reload this page.{" "}
+        {upgrade
+          ? "It turns your habits into Do by unit, Do by check and Avoid, and keeps all their history."
+          : "It only adds new tables; nothing existing changes."}
       </p>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createHabit, updateHabit, type HabitInput } from "@/actions/habits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -9,23 +10,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/task-fields";
 import { HabitsIcon } from "@/components/icons";
-import { CATEGORY_COLORS } from "@/lib/colors";
-import { EVERY_DAY, WEEKDAYS } from "@/lib/habit-rules";
+import { CATEGORY_COLORS, readableOn } from "@/lib/colors";
+import { EVERY_DAY, HABIT_KINDS, MAX_UNITS, PRAYER_UNITS, WEEKDAYS } from "@/lib/habit-rules";
 import type { Habit, HabitKind } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
-const KINDS: { value: HabitKind; title: string; text: string }[] = [
-  { value: "prayer", title: "Five prayers", text: "Fajr to Isha, each marked on time, late or missed" },
-  { value: "do", title: "Do", text: "Something to do, once or an amount (30 min, 2 pages)" },
-  { value: "avoid", title: "Avoid", text: "Something to stay away from: a clean day or a slip" },
-];
+const numbered = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
 
-const PRESETS: (HabitInput & { label: string })[] = [
-  { label: "Namaz (5 times)", name: "Namaz", kind: "prayer", target: 5, days: EVERY_DAY, color: "#1baf7a" },
-  { label: "No smoking", name: "No smoking", kind: "avoid", target: 1, days: EVERY_DAY, color: "#e34948" },
-  { label: "Exercise 30 min", name: "Exercise", kind: "do", target: 30, unit: "min", days: EVERY_DAY, color: "#2a78d6" },
-  { label: "Read Quran", name: "Read Quran", kind: "do", target: 2, unit: "pages", days: EVERY_DAY, color: "#4a3aa7" },
+const PRESETS: { label: string; name: string; kind: HabitKind; units?: string[]; unit?: string; color: string }[] = [
+  { label: "Five prayers", name: "Namaz", kind: "units", units: PRAYER_UNITS, color: "#1baf7a" },
+  { label: "Water, 8 glasses", name: "Drink water", kind: "units", units: numbered(8), unit: "glasses", color: "#2a78d6" },
+  { label: "Exercise", name: "Exercise", kind: "check", color: "#eb6834" },
+  { label: "Read Quran", name: "Read Quran", kind: "check", color: "#4a3aa7" },
+  { label: "No smoking", name: "No smoking", kind: "avoid", color: "#e34948" },
 ];
 
 /** Add or edit a habit. `habit` undefined means "Add". */
@@ -52,27 +50,35 @@ export function HabitDialog({
 
 function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?: string; onDone: () => void }) {
   const [name, setName] = useState(habit?.name ?? initialName ?? "");
-  const [kind, setKind] = useState<HabitKind>(habit?.kind ?? "do");
-  const [target, setTarget] = useState(String(habit?.target ?? 1));
+  const [kind, setKind] = useState<HabitKind>(habit?.kind ?? "check");
+  const [units, setUnits] = useState<string[]>(habit?.units?.length ? habit.units : PRAYER_UNITS);
   const [unit, setUnit] = useState(habit?.unit ?? "");
   const [days, setDays] = useState(habit?.days ?? EVERY_DAY);
   const [color, setColor] = useState<string>(habit?.color ?? CATEGORY_COLORS[0].hex);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
+  const custom = !CATEGORY_COLORS.some((c) => c.hex.toLowerCase() === color.toLowerCase());
 
   const applyPreset = (p: (typeof PRESETS)[number]) => {
     setName(p.name);
     setKind(p.kind);
-    setTarget(String(p.target));
+    if (p.units) setUnits(p.units);
     setUnit(p.unit ?? "");
-    setDays(p.days);
-    setColor(p.color ?? CATEGORY_COLORS[0].hex);
+    setDays(EVERY_DAY);
+    setColor(p.color);
     setErrors({});
+  };
+
+  /** Change how many units; new ones continue the numbering, removed ones drop off the end. */
+  const resize = (n: number) => {
+    const count = Math.min(MAX_UNITS, Math.max(1, n));
+    const allNumbers = units.every((u) => /^\d+$/.test(u));
+    setUnits(Array.from({ length: count }, (_, i) => units[i] ?? (allNumbers || units.length === 0 ? String(i + 1) : `Part ${i + 1}`)));
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input: HabitInput = { name, kind, target: Number(target) || 1, unit, days, color };
+    const input: HabitInput = { name, kind, units: kind === "units" ? units : undefined, unit, days, color };
     startTransition(async () => {
       const res = await safe(habit ? updateHabit(habit.id, input) : createHabit(input));
       if (res.ok) {
@@ -87,8 +93,8 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pt-5 pb-4 pr-12">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+      <div className="flex items-start gap-3 border-b px-5 pt-5 pb-4 pr-12">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in oklab, ${color} 16%, transparent)`, color }}>
           <HabitsIcon className="size-5.5" />
         </span>
         <div>
@@ -109,7 +115,7 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
                   onClick={() => applyPreset(p)}
                   className="inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color ?? undefined }} aria-hidden="true" />
+                  <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} aria-hidden="true" />
                   {p.label}
                 </button>
               ))}
@@ -126,35 +132,65 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-medium">Kind</legend>
           <div className="grid gap-2 sm:grid-cols-3">
-            {KINDS.map((k) => (
+            {HABIT_KINDS.map((k) => (
               <label
                 key={k.value}
                 className={cn(
-                  "grid cursor-pointer gap-1 rounded-xl border p-3 transition-colors hover:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                  "grid cursor-pointer content-start gap-1 rounded-xl border p-3 transition-colors hover:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
                   kind === k.value && "border-primary/50 bg-primary/[0.07]",
                 )}
               >
                 <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} className="sr-only" />
-                <span className="text-sm font-medium">{k.title}</span>
+                <span className="text-sm font-medium">{k.label}</span>
                 <span className="text-xs text-muted-foreground">{k.text}</span>
               </label>
             ))}
           </div>
         </fieldset>
 
-        {kind === "do" && (
-          <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="habit-target">Daily goal</Label>
-              <Input id="habit-target" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ""))} className="h-10 tabular-nums" aria-invalid={Boolean(errors.target)} />
-              <FieldError message={errors.target} />
+        {kind === "units" && (
+          <fieldset className="grid gap-3 rounded-2xl border p-3.5">
+            <legend className="px-1 text-sm font-medium">Units</legend>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1" role="group" aria-label="Number of units">
+                <Button type="button" variant="outline" size="icon-sm" className="size-9 rounded-lg" disabled={units.length <= 1} onClick={() => resize(units.length - 1)} aria-label="One unit fewer">
+                  <MinusIcon />
+                </Button>
+                <span className="min-w-16 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+                  {units.length} {units.length === 1 ? "unit" : "units"}
+                </span>
+                <Button type="button" variant="outline" size="icon-sm" className="size-9 rounded-lg" disabled={units.length >= MAX_UNITS} onClick={() => resize(units.length + 1)} aria-label="One unit more">
+                  <PlusIcon />
+                </Button>
+              </div>
+              <div className="flex gap-1.5 text-xs">
+                <button type="button" className="rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setUnits(PRAYER_UNITS)}>
+                  Five prayers
+                </button>
+                <button type="button" className="rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setUnits(numbered(units.length))}>
+                  Number them
+                </button>
+              </div>
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="habit-unit">Unit (optional)</Label>
-              <Input id="habit-unit" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} placeholder="min, pages, glasses…" className="h-10" />
-              <p className="text-xs text-muted-foreground">Goal 1 with no unit means a simple done / not done.</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {units.map((u, i) => (
+                <Input
+                  key={i}
+                  value={u}
+                  onChange={(e) => setUnits(units.map((x, j) => (j === i ? e.target.value : x)))}
+                  maxLength={20}
+                  aria-label={`Unit ${i + 1} name`}
+                  aria-invalid={!u.trim()}
+                  className="h-9"
+                />
+              ))}
             </div>
-          </div>
+            <FieldError message={errors.units ?? Object.entries(errors).find(([k]) => k.startsWith("units."))?.[1]} />
+            <div className="grid gap-1.5">
+              <Label htmlFor="habit-unit">What they are (optional)</Label>
+              <Input id="habit-unit" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} placeholder="prayers, glasses, pages…" className="h-9" />
+            </div>
+          </fieldset>
         )}
 
         <fieldset className="grid gap-2">
@@ -185,21 +221,38 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
         </fieldset>
 
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Colour</legend>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup">
+          <legend className="mb-1 text-sm font-medium">Theme colour</legend>
+          <p className="-mt-1 mb-1 text-xs text-muted-foreground">Fills in what you tick off, and marks this habit everywhere.</p>
+          <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Theme colour">
             {CATEGORY_COLORS.map((c) => (
               <button
                 key={c.hex}
                 type="button"
                 role="radio"
-                aria-checked={color === c.hex}
+                aria-checked={color.toLowerCase() === c.hex}
                 aria-label={c.name}
                 onClick={() => setColor(c.hex)}
                 className="flex size-9 items-center justify-center rounded-xl outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <span className={cn("size-6 rounded-full", color === c.hex && "ring-2 ring-foreground/70 ring-offset-2 ring-offset-popover")} style={{ backgroundColor: c.hex }} />
+                <span className={cn("size-6 rounded-full", color.toLowerCase() === c.hex && "ring-2 ring-foreground/70 ring-offset-2 ring-offset-popover")} style={{ backgroundColor: c.hex }} />
               </button>
             ))}
+            <label
+              className={cn(
+                "relative flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-sm text-muted-foreground hover:bg-muted/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                custom && "border-primary/50 text-foreground",
+              )}
+            >
+              <span className="size-5 rounded-full border" style={{ background: custom ? color : "conic-gradient(#e34948, #eda100, #1baf7a, #2a78d6, #4a3aa7, #e87ba4, #e34948)" }} aria-hidden="true" />
+              Your own
+              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Pick any colour" />
+            </label>
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            Preview:
+            <span className="inline-flex h-7 items-center rounded-lg px-2.5 font-semibold" style={{ backgroundColor: color, color: readableOn(color) }}>
+              Done
+            </span>
           </div>
         </fieldset>
       </div>

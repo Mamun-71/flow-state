@@ -5,11 +5,12 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type UserRole = "user" | "super_admin";
-export type HabitKind = "prayer" | "do" | "avoid";
+export type HabitKind = "units" | "check" | "avoid";
 export type MoneyAccountKind = "cash" | "mfs" | "bank" | "card" | "savings";
 export type MoneyEntryKind = "income" | "expense" | "transfer";
 export type Repeat = "daily" | "weekly" | "monthly" | "yearly";
 export type MoneyRepeat = "weekly" | "monthly" | "yearly";
+export type Emotion = "joy" | "love" | "islamic" | "grateful" | "calm" | "hopeful" | "sad" | "sorrow" | "anxious" | "angry" | "tired";
 export type HabitStatus = "kept" | "partial" | "missed" | "rest";
 
 export type AdminUserRow = {
@@ -264,11 +265,13 @@ export type Database = {
           title: string;
           body: string;
           mood: number | null;
+          /** 010_habit_kinds_emotions.sql; replaces mood. */
+          emotion?: Emotion | null;
           pinned: boolean;
           created_at: string;
           updated_at: string;
         };
-        Insert: { id?: string; user_id?: string; day: string; title?: string; body?: string; mood?: number | null; pinned?: boolean };
+        Insert: { id?: string; user_id?: string; day: string; title?: string; body?: string; mood?: number | null; emotion?: Emotion | null; pinned?: boolean };
         Update: Partial<Database["public"]["Tables"]["notes"]["Insert"]>;
         Relationships: [];
       };
@@ -280,6 +283,8 @@ export type Database = {
           kind: HabitKind;
           target: number;
           unit: string | null;
+          /** Do by unit: the units' names, e.g. Fajr…Isha (010_habit_kinds_emotions.sql). */
+          units?: string[] | null;
           days: number;
           color: string | null;
           sort_order: number;
@@ -293,6 +298,7 @@ export type Database = {
           kind: HabitKind;
           target?: number;
           unit?: string | null;
+          units?: string[] | null;
           days?: number;
           color?: string | null;
           sort_order?: number;

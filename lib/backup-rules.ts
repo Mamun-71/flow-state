@@ -95,5 +95,32 @@ export function cleanRow(table: BackupTable, row: Record<string, unknown>): Reco
     if (table === "job_applications" && k === "serial") continue;
     out[k] = v;
   }
+  if (table === "habits") upgradeHabit(out);
+  if (table === "habit_logs") upgradeHabitLog(out);
   return out;
+}
+
+const PRAYER_KEYS = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+
+/** A habit from a backup made before 010: prayer → Do by unit, do → Do by unit or Do by check. */
+function upgradeHabit(h: Record<string, unknown>) {
+  const target = Number(h.target) || 1;
+  if (h.kind === "prayer") Object.assign(h, { kind: "units", units: ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"], target: 5 });
+  else if (h.kind === "do" && target >= 2 && target <= 12)
+    Object.assign(h, { kind: "units", units: Array.from({ length: target }, (_, i) => String(i + 1)) });
+  else if (h.kind === "do") Object.assign(h, { kind: "check", target: 1, units: null });
+}
+
+/** A check-in from before 010: prayer marks or a count become the units done. */
+function upgradeHabitLog(l: Record<string, unknown>) {
+  const detail = (l.detail ?? {}) as Record<string, unknown>;
+  if ("done" in detail || l.status === "rest") return;
+  if (PRAYER_KEYS.some((k) => k in detail)) {
+    const done = PRAYER_KEYS.flatMap((k, i) => (detail[k] === "on_time" || detail[k] === "late" ? [i] : []));
+    l.detail = { done };
+    l.value = done.length;
+    l.status = done.length === 5 ? "kept" : done.length > 0 ? "partial" : "missed";
+  } else if (Number(l.value) > 0 && l.status !== "missed") {
+    l.detail = { done: Array.from({ length: Math.min(12, Number(l.value)) }, (_, i) => i) };
+  }
 }

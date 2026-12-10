@@ -1,17 +1,19 @@
 import type { HabitKind, HabitStatus } from "@/lib/database.types";
 import { addDays, diffDays } from "@/lib/dates";
 
-/** The five daily prayers, in order. */
-export const PRAYERS = [
-  { key: "fajr", label: "Fajr", short: "F" },
-  { key: "dhuhr", label: "Dhuhr", short: "D" },
-  { key: "asr", label: "Asr", short: "A" },
-  { key: "maghrib", label: "Maghrib", short: "M" },
-  { key: "isha", label: "Isha", short: "I" },
-] as const;
-export type PrayerKey = (typeof PRAYERS)[number]["key"];
-export type PrayerMark = "on_time" | "late" | "missed";
-export type PrayerDetail = Partial<Record<PrayerKey, PrayerMark>>;
+/** The five daily prayers: the ready-made "Do by unit" habit. */
+export const PRAYER_UNITS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+/** Most units a "Do by unit" habit can have. */
+export const MAX_UNITS = 12;
+
+/** A unit habit's check-in: which units (by position) are done. */
+export type UnitDetail = { done?: number[] };
+
+export const HABIT_KINDS: { value: HabitKind; label: string; text: string }[] = [
+  { value: "units", label: "Do by unit", text: "Several parts a day, each ticked: five prayers, 8 glasses of water" },
+  { value: "check", label: "Do by check", text: "Once a day: tick it when it's done" },
+  { value: "avoid", label: "Avoid", text: "Something to stay away from: a clean day or a slip" },
+];
 
 /** A day can be marked today and up to this many days back (people forget at night). */
 export const EDIT_WINDOW_DAYS = 2;
@@ -40,8 +42,10 @@ export function canEditDay(day: string, today: string): boolean {
   return back >= 0 && back <= EDIT_WINDOW_DAYS;
 }
 
-export function prayedCount(detail: PrayerDetail): number {
-  return PRAYERS.filter((p) => detail[p.key] === "on_time" || detail[p.key] === "late").length;
+/** The done units, cleaned: in range, no repeats, in order. */
+export function doneUnits(detail: UnitDetail | null | undefined, count: number): number[] {
+  const done = Array.isArray(detail?.done) ? detail.done : [];
+  return [...new Set(done.filter((i) => Number.isInteger(i) && i >= 0 && i < count))].sort((a, b) => a - b);
 }
 
 /**
@@ -50,25 +54,19 @@ export function prayedCount(detail: PrayerDetail): number {
  */
 export function statusFor(
   kind: HabitKind,
-  target: number,
-  entry: { value?: number; detail?: PrayerDetail; clean?: boolean },
-): { status: HabitStatus; value: number } | null {
-  if (kind === "prayer") {
-    const detail = entry.detail ?? {};
-    const marked = PRAYERS.filter((p) => detail[p.key]).length;
-    if (marked === 0) return null;
-    const prayed = prayedCount(detail);
-    if (prayed === PRAYERS.length) return { status: "kept", value: prayed };
-    if (prayed > 0) return { status: "partial", value: prayed };
-    return marked === PRAYERS.length ? { status: "missed", value: 0 } : { status: "partial", value: 0 };
+  unitCount: number,
+  entry: { done?: number[]; checked?: boolean; clean?: boolean },
+): { status: HabitStatus; value: number; detail: UnitDetail } | null {
+  if (kind === "units") {
+    const done = doneUnits({ done: entry.done }, unitCount);
+    if (done.length === 0) return null;
+    return { status: done.length === unitCount ? "kept" : "partial", value: done.length, detail: { done } };
   }
   if (kind === "avoid") {
     if (entry.clean === undefined) return null;
-    return entry.clean ? { status: "kept", value: 0 } : { status: "missed", value: Math.max(1, entry.value ?? 1) };
+    return entry.clean ? { status: "kept", value: 0, detail: {} } : { status: "missed", value: 1, detail: {} };
   }
-  const value = Math.max(0, Math.round(entry.value ?? 0));
-  if (value === 0) return null;
-  return { status: value >= target ? "kept" : "partial", value };
+  return entry.checked ? { status: "kept", value: 1, detail: {} } : null;
 }
 
 export type DayMark = HabitStatus | "open" | "off" | "none";
@@ -84,7 +82,8 @@ export type HabitStats = {
   /** The last 30 days, oldest first. */
   recent: { day: string; mark: DayMark }[];
   /** This week (Friday → today). */
-  week: { kept: number; scheduled: number; prayers: number; prayersPossible: number };
+  /** Units done and possible apply to "Do by unit" habits. */
+  week: { kept: number; scheduled: number; units: number; unitsPossible: number };
   restUsedThisMonth: number;
 };
 
@@ -93,7 +92,7 @@ export type HabitStats = {
  * edit window) is "open": it neither counts nor breaks the streak.
  */
 export function habitStats(
-  habit: { kind: HabitKind; days: number; created_at: string },
+  habit: { kind: HabitKind; days: number; created_at: string; units?: string[] | null },
   logs: Map<string, { status: HabitStatus; value: number }>,
   today: string,
   createdDay: string,
@@ -132,15 +131,15 @@ export function habitStats(
     return { day, mark };
   });
 
-  const week = { kept: 0, scheduled: 0, prayers: 0, prayersPossible: 0 };
+  const week = { kept: 0, scheduled: 0, units: 0, unitsPossible: 0 };
   for (let d = weekStartDay; d <= today; d = addDays(d, 1)) {
     if (d < createdDay || !isScheduled(habit.days, d)) continue;
     const log = logs.get(d);
     week.scheduled += 1;
     if (log?.status === "kept") week.kept += 1;
-    if (habit.kind === "prayer") {
-      week.prayersPossible += PRAYERS.length;
-      week.prayers += log?.value ?? 0;
+    if (habit.kind === "units") {
+      week.unitsPossible += habit.units?.length ?? 0;
+      if (log && log.status !== "rest") week.units += log.value;
     }
   }
 

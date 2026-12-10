@@ -12,7 +12,7 @@ export type HabitView = Habit & {
 };
 
 export type HabitsOverview =
-  | { ready: false }
+  | { ready: false; script: "007_habits.sql" | "010_habit_kinds_emotions.sql" }
   | { ready: true; active: HabitView[]; archived: HabitView[] };
 
 /** True when the habits tables don't exist yet (supabase/007_habits.sql not run). */
@@ -24,8 +24,11 @@ function missingTable(error: { code?: string } | null) {
 export async function getHabitsOverview(today: string): Promise<HabitsOverview> {
   const supabase = await createClient();
   const habitsRes = await supabase.from("habits").select("*").order("sort_order").order("created_at");
-  if (missingTable(habitsRes.error)) return { ready: false };
+  if (missingTable(habitsRes.error)) return { ready: false, script: "007_habits.sql" };
   if (habitsRes.error) throw habitsRes.error;
+  // The new kinds (Do by unit / check) need 010; until then the old rows can't be read right.
+  const upgraded = await supabase.from("habits").select("units").limit(1);
+  if (upgraded.error) return { ready: false, script: "010_habit_kinds_emotions.sql" };
   const habits = habitsRes.data;
   if (habits.length === 0) return { ready: true, active: [], archived: [] };
 

@@ -1,35 +1,28 @@
 "use client";
 
 import { startTransition, useOptimistic } from "react";
-import { CheckIcon, MinusIcon, MoreHorizontalIcon, PlusIcon, XIcon } from "lucide-react";
+import { CheckIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { logHabit, type HabitLogInput } from "@/actions/habits";
 import { FlameIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import {
-  PRAYERS,
-  REST_DAYS_PER_MONTH,
-  isScheduled,
-  statusFor,
-  type PrayerDetail,
-  type PrayerKey,
-  type PrayerMark,
-} from "@/lib/habit-rules";
+import { REST_DAYS_PER_MONTH, doneUnits, isScheduled, statusFor, type UnitDetail } from "@/lib/habit-rules";
+import { readableOn } from "@/lib/colors";
 import type { HabitView } from "@/lib/habits";
 import type { HabitStatus } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
-type DayLog = { status: HabitStatus; value: number; detail: PrayerDetail } | null;
+type DayLog = { status: HabitStatus; value: number; detail: UnitDetail } | null;
 type Change = { habitId: string; log: DayLog };
+type Entry = { done?: number[]; checked?: boolean; clean?: boolean };
 
-const NEXT_MARK: Record<string, PrayerMark | undefined> = { none: "on_time", on_time: "late", late: "missed", missed: undefined };
-const MARK_LABEL: Record<PrayerMark, string> = { on_time: "prayed on time", late: "prayed late", missed: "missed" };
+const FALLBACK = "#2a78d6";
 
 function logOf(habit: HabitView, day: string): DayLog {
   const l = habit.logs[day];
-  return l ? { status: l.status, value: l.value, detail: (l.detail ?? {}) as PrayerDetail } : null;
+  return l ? { status: l.status, value: l.value, detail: (l.detail ?? {}) as UnitDetail } : null;
 }
 
 /** Check in every active habit for one day. Saves as you tap; the change shows at once. */
@@ -47,10 +40,9 @@ export function HabitCheckin({ habits, day, compact }: { habits: HabitView[]; da
     });
   }
 
-  /** Save an entry, computing its status the same way the server does. */
-  function saveEntry(habit: HabitView, entry: { value?: number; detail?: PrayerDetail; clean?: boolean }) {
-    const next = statusFor(habit.kind, habit.target, entry);
-    save(habit, entry, next ? { ...next, detail: entry.detail ?? {} } : null);
+  /** Save an entry, working out its status the same way the server does. */
+  function saveEntry(habit: HabitView, entry: Entry) {
+    save(habit, entry, statusFor(habit.kind, habit.units?.length ?? 0, entry));
   }
 
   return (
@@ -64,7 +56,7 @@ export function HabitCheckin({ habits, day, compact }: { habits: HabitView[]; da
           compact={compact}
           onEntry={(entry) => saveEntry(habit, entry)}
           onMark={(mark) => save(habit, { mark }, { status: mark, value: 0, detail: {} })}
-          onClear={() => save(habit, { value: 0, detail: {}, clean: undefined }, null)}
+          onClear={() => save(habit, {}, null)}
         />
       ))}
     </ul>
@@ -84,22 +76,24 @@ function HabitRow({
   day: string;
   log: DayLog;
   compact?: boolean;
-  onEntry: (entry: { value?: number; detail?: PrayerDetail; clean?: boolean }) => void;
+  onEntry: (entry: Entry) => void;
   onMark: (mark: "rest" | "missed") => void;
   onClear: () => void;
 }) {
   const scheduled = isScheduled(habit.days, day);
   const restLeft = Math.max(0, REST_DAYS_PER_MONTH - habit.stats.restUsedThisMonth);
-  const color = habit.color ?? "var(--primary)";
+  const color = habit.color ?? FALLBACK;
   const streak = habit.stats.current;
+  const kept = log?.status === "kept";
 
   return (
     <li
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card px-3 py-2.5 transition-colors md:px-4",
-        log?.status === "kept" && "border-status-done/35 bg-status-done/[0.06]",
         !scheduled && !log && "opacity-60",
       )}
+      // The habit's own colour tints the row once it's kept.
+      style={kept ? { borderColor: `color-mix(in oklab, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklab, ${color} 7%, var(--card))` } : undefined}
     >
       <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
       <div className="min-w-0 flex-1 basis-40">
@@ -115,7 +109,7 @@ function HabitRow({
                 <FlameIcon className="size-3.5" />
                 {streak} {streak === 1 ? "day" : "days"}
               </span>
-              {!compact && <span className="tabular-nums">· {habit.stats.keptDays} kept in total</span>}
+              {!compact && <span className="tabular-nums">{habit.stats.keptDays} kept in total</span>}
             </>
           )}
         </p>
@@ -124,14 +118,18 @@ function HabitRow({
       <div className="flex items-center gap-1.5">
         {log?.status === "rest" ? (
           <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">Rest day</span>
-        ) : habit.kind === "prayer" ? (
-          <PrayerChips detail={log?.detail ?? {}} onChange={(detail) => onEntry({ detail })} />
+        ) : habit.kind === "units" ? (
+          <UnitChips
+            units={habit.units ?? []}
+            done={doneUnits(log?.detail, habit.units?.length ?? 0)}
+            color={color}
+            name={habit.name}
+            onChange={(done) => onEntry({ done })}
+          />
         ) : habit.kind === "avoid" ? (
-          <AvoidToggle value={log ? log.status === "kept" : undefined} name={habit.name} onChange={(clean) => onEntry({ clean })} />
-        ) : habit.target === 1 ? (
-          <CheckToggle done={log?.status === "kept"} name={habit.name} onChange={(done) => onEntry({ value: done ? 1 : 0 })} />
+          <AvoidToggle value={log ? log.status === "kept" : undefined} name={habit.name} color={color} onChange={(clean) => onEntry({ clean })} />
         ) : (
-          <Stepper value={log?.value ?? 0} target={habit.target} unit={habit.unit} name={habit.name} onChange={(value) => onEntry({ value })} />
+          <CheckToggle done={kept} name={habit.name} color={color} onChange={(checked) => onEntry({ checked })} />
         )}
 
         <DropdownMenu>
@@ -156,35 +154,32 @@ function HabitRow({
   );
 }
 
-/** Five chips. Each tap moves a prayer along: not marked → on time → late → missed → not marked. */
-function PrayerChips({ detail, onChange }: { detail: PrayerDetail; onChange: (detail: PrayerDetail) => void }) {
+/** One chip per unit (Fajr … Isha, or 1 … 8). Tap to mark it done, tap again to undo. */
+function UnitChips({ units, done, color, name, onChange }: { units: string[]; done: number[]; color: string; name: string; onChange: (done: number[]) => void }) {
+  const ink = readableOn(color);
+  // Full names when they're all short ("Read", "Walk"); otherwise first letters (F D A M I) or numbers.
+  const short = units.length > 6 || units.some((u) => u.length > 4);
   return (
-    <div className="flex gap-1" role="group" aria-label="Prayers">
-      {PRAYERS.map((p) => {
-        const mark = detail[p.key];
-        const next = NEXT_MARK[mark ?? "none"];
+    <div className={cn("flex flex-wrap", units.length > 6 ? "gap-0.5" : "gap-1")} role="group" aria-label={`${name}: ${done.length} of ${units.length} done`}>
+      {units.map((u, i) => {
+        const on = done.includes(i);
+        const label = !short ? u : /^\d+$/.test(u) ? u : u.slice(0, 1).toUpperCase();
         return (
           <button
-            key={p.key}
+            key={i}
             type="button"
-            title={`${p.label}: ${mark ? MARK_LABEL[mark] : "not marked"}`}
-            aria-label={`${p.label}: ${mark ? MARK_LABEL[mark] : "not marked"}. Tap for ${next ? MARK_LABEL[next] : "not marked"}`}
-            onClick={() => {
-              const updated: PrayerDetail = { ...detail };
-              if (next) updated[p.key as PrayerKey] = next;
-              else delete updated[p.key as PrayerKey];
-              onChange(updated);
-            }}
+            aria-pressed={on}
+            title={`${u}: ${on ? "done" : "not done"}`}
+            aria-label={`${u}: ${on ? "done. Tap to undo" : "not done. Tap to mark done"}`}
+            onClick={() => onChange(on ? done.filter((d) => d !== i) : [...done, i])}
             className={cn(
-              "flex size-9 flex-col items-center justify-center rounded-xl border text-[11px] leading-none font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              !mark && "border-dashed text-muted-foreground hover:bg-muted",
-              mark === "on_time" && "border-transparent bg-status-done text-white",
-              mark === "late" && "border-transparent bg-status-over text-white",
-              mark === "missed" && "border-destructive/40 bg-destructive/10 text-destructive",
+              "flex items-center justify-center rounded-xl border px-1.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              units.length > 6 ? "h-8 min-w-7 rounded-lg px-1" : "h-9 min-w-9",
+              !on && "border-dashed text-muted-foreground hover:bg-muted",
             )}
+            style={on ? { backgroundColor: color, borderColor: color, color: ink } : undefined}
           >
-            {p.short}
-            <span className="mt-0.5 text-[8px] font-medium opacity-80">{mark === "on_time" ? "✓" : mark === "late" ? "late" : mark === "missed" ? "×" : ""}</span>
+            {label}
           </button>
         );
       })}
@@ -192,7 +187,7 @@ function PrayerChips({ detail, onChange }: { detail: PrayerDetail; onChange: (de
   );
 }
 
-function CheckToggle({ done, name, onChange }: { done: boolean; name: string; onChange: (done: boolean) => void }) {
+function CheckToggle({ done, name, color, onChange }: { done: boolean; name: string; color: string; onChange: (done: boolean) => void }) {
   return (
     <button
       type="button"
@@ -201,8 +196,9 @@ function CheckToggle({ done, name, onChange }: { done: boolean; name: string; on
       onClick={() => onChange(!done)}
       className={cn(
         "flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        done ? "border-transparent bg-status-done text-white" : "border-dashed text-muted-foreground hover:bg-muted",
+        !done && "border-dashed text-muted-foreground hover:bg-muted",
       )}
+      style={done ? { backgroundColor: color, borderColor: color, color: readableOn(color) } : undefined}
     >
       <CheckIcon className="size-4" strokeWidth={2.5} />
       {done ? "Done" : "Mark done"}
@@ -210,7 +206,7 @@ function CheckToggle({ done, name, onChange }: { done: boolean; name: string; on
   );
 }
 
-function AvoidToggle({ value, name, onChange }: { value: boolean | undefined; name: string; onChange: (clean: boolean) => void }) {
+function AvoidToggle({ value, name, color, onChange }: { value: boolean | undefined; name: string; color: string; onChange: (clean: boolean) => void }) {
   return (
     <div className="flex rounded-xl border p-0.5" role="group" aria-label={name}>
       <button
@@ -219,8 +215,9 @@ function AvoidToggle({ value, name, onChange }: { value: boolean | undefined; na
         onClick={() => onChange(true)}
         className={cn(
           "flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          value === true ? "bg-status-done text-white" : "text-muted-foreground hover:bg-muted",
+          value !== true && "text-muted-foreground hover:bg-muted",
         )}
+        style={value === true ? { backgroundColor: color, color: readableOn(color) } : undefined}
       >
         <CheckIcon className="size-3.5" strokeWidth={2.5} /> Clean
       </button>
@@ -235,43 +232,6 @@ function AvoidToggle({ value, name, onChange }: { value: boolean | undefined; na
       >
         <XIcon className="size-3.5" strokeWidth={2.5} /> Slipped
       </button>
-    </div>
-  );
-}
-
-function Stepper({
-  value,
-  target,
-  unit,
-  name,
-  onChange,
-}: {
-  value: number;
-  target: number;
-  unit: string | null;
-  name: string;
-  onChange: (value: number) => void;
-}) {
-  const step = target >= 60 ? 10 : target >= 20 ? 5 : 1;
-  const reached = value >= target;
-  return (
-    <div className="flex items-center gap-1" role="group" aria-label={name}>
-      <Button variant="outline" size="icon-sm" className="size-8 rounded-lg" disabled={value <= 0} onClick={() => onChange(Math.max(0, value - step))} aria-label={`Less ${name}`}>
-        <MinusIcon />
-      </Button>
-      <span
-        className={cn(
-          "min-w-20 rounded-lg px-2 py-1 text-center text-xs font-semibold tabular-nums",
-          reached ? "bg-status-done text-white" : value > 0 ? "bg-status-over/15 text-foreground" : "text-muted-foreground",
-        )}
-        aria-live="polite"
-      >
-        {value} / {target}
-        {unit ? ` ${unit}` : ""}
-      </span>
-      <Button variant="outline" size="icon-sm" className="size-8 rounded-lg" onClick={() => onChange(value + step)} aria-label={`More ${name}`}>
-        <PlusIcon />
-      </Button>
     </div>
   );
 }

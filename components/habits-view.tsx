@@ -11,7 +11,7 @@ import { HabitQuickAdd } from "@/components/habit-quick-add";
 import { FlameIcon, HabitsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { EDIT_WINDOW_DAYS, EVERY_DAY, PRAYERS, daysLabel, isScheduled } from "@/lib/habit-rules";
+import { EDIT_WINDOW_DAYS, EVERY_DAY, HABIT_KINDS, daysLabel, isScheduled } from "@/lib/habit-rules";
 import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { HabitView } from "@/lib/habits";
 import type { Habit } from "@/lib/database.types";
@@ -19,7 +19,7 @@ import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 import { MARK_CLASS, MARK_LABEL } from "@/lib/habit-marks";
 
-const KIND_LABEL = { prayer: "Five prayers", do: "Do", avoid: "Avoid" } as const;
+const KIND_LABEL = Object.fromEntries(HABIT_KINDS.map((k) => [k.value, k.label])) as Record<string, string>;
 
 export function HabitsView({ active, archived, day, today }: { active: HabitView[]; archived: HabitView[]; day: string; today: string }) {
   const [dialog, setDialog] = useState<{ habit?: Habit; name?: string } | null>(null);
@@ -208,7 +208,7 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
 function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
   const s = habit.stats;
   const color = habit.color ?? "var(--primary)";
-  const isPrayer = habit.kind === "prayer";
+  const isUnits = habit.kind === "units";
 
   return (
     <article className="rounded-3xl border bg-card p-5">
@@ -220,7 +220,7 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
           </h3>
           <p className="text-xs text-muted-foreground">
             {KIND_LABEL[habit.kind]}
-            {habit.kind === "do" && habit.target > 1 ? `, ${habit.target}${habit.unit ? ` ${habit.unit}` : ""} a day` : ""}, {habit.days === EVERY_DAY ? "every day" : daysLabel(habit.days)}
+            {isUnits ? `, ${habit.units?.length ?? 0} ${habit.unit ?? "units"} a day` : ""}, {habit.days === EVERY_DAY ? "every day" : daysLabel(habit.days)}
           </p>
         </div>
         <DropdownMenu>
@@ -262,9 +262,9 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
 
       <p className="mt-3 text-sm">
         <span className="text-muted-foreground">This week: </span>
-        {isPrayer ? (
+        {isUnits ? (
           <span className="font-medium tabular-nums">
-            {s.week.prayers} of {s.week.prayersPossible} prayers
+            {s.week.units} of {s.week.unitsPossible} {habit.unit ?? "units"}
           </span>
         ) : (
           <span className="font-medium tabular-nums">
@@ -293,10 +293,8 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
         <span>30 days ago</span>
         <span>Today</span>
       </p>
-      {isPrayer && s.week.prayersPossible > 0 && s.week.prayers < s.week.prayersPossible && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Every prayer counts, even after a missed one. {PRAYERS.length * 7} a week is the full set.
-        </p>
+      {isUnits && s.week.unitsPossible > 0 && s.week.units < s.week.unitsPossible && (
+        <p className="mt-2 text-xs text-muted-foreground">Every one counts, even after a missed one.</p>
       )}
     </article>
   );

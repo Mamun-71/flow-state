@@ -71,3 +71,22 @@ describe("cleanRow", () => {
     expect(cleanRow("todos", { id: id(1), "title,priority": 1, "x->y": 2, Title: 3, title: "ok" })).toEqual({ id: id(1), title: "ok" });
   });
 });
+
+describe("cleanRow upgrades backups from before 010", () => {
+  it("turns old habit kinds into the new ones", () => {
+    expect(cleanRow("habits", { kind: "prayer", target: 5 })).toMatchObject({ kind: "units", units: ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"], target: 5 });
+    expect(cleanRow("habits", { kind: "do", target: 3 })).toMatchObject({ kind: "units", units: ["1", "2", "3"] });
+    expect(cleanRow("habits", { kind: "do", target: 30 })).toMatchObject({ kind: "check", target: 1, units: null });
+    expect(cleanRow("habits", { kind: "avoid", target: 1 })).toMatchObject({ kind: "avoid" });
+  });
+
+  it("turns prayer marks into units done", () => {
+    expect(cleanRow("habit_logs", { status: "partial", value: 2, detail: { fajr: "on_time", asr: "late", isha: "missed" } })).toMatchObject({
+      status: "partial",
+      value: 2,
+      detail: { done: [0, 2] },
+    });
+    expect(cleanRow("habit_logs", { status: "kept", value: 1, detail: {} })).toMatchObject({ detail: { done: [0] } });
+    expect(cleanRow("habit_logs", { status: "rest", value: 0, detail: {} })).toMatchObject({ detail: {} });
+  });
+});

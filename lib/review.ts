@@ -1,4 +1,5 @@
 import "server-only";
+import { emotionOf } from "@/lib/emotions";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
@@ -38,7 +39,7 @@ export type WeeklyReview = {
     rows: ({ id: string; name: string; color: string | null; kind: HabitKind } & HabitWeek)[];
   };
   todos: null | { done: number; prevDone: number; added: number; overdue: number; finished: { id: string; title: string }[] };
-  notes: null | { daysWritten: number; words: number; moods: { date: string; mood: number | null }[] };
+  notes: null | { daysWritten: number; words: number; emotions: { date: string; emotion: string | null }[] };
   jobs: null | {
     applied: number;
     upcoming: { id: string; title: string; organization: string; status: JobStatus; exam_date: string; serial: number }[];
@@ -202,17 +203,21 @@ export async function getWeeklyReview(weekParam: unknown, today: string): Promis
 
     // ── Notes ────────────────────────────────────────────────
     (async () => {
-      const res = await supabase.from("notes").select("day, mood, body, updated_at").gte("day", start).lte("day", end).order("updated_at");
+      const res = await supabase.from("notes").select("*").gte("day", start).lte("day", end).order("updated_at");
       if (missingTable(res.error)) return null;
       if (res.error) throw res.error;
-      const mood = new Map<string, number>();
-      for (const n of res.data) if (n.mood) mood.set(n.day, n.mood);
+      // The latest note's emotion each day (an old 1–5 mood counts as its emotion).
+      const felt = new Map<string, string>();
+      for (const n of res.data) {
+        const e = emotionOf(n);
+        if (e) felt.set(n.day, e.value);
+      }
       return {
         daysWritten: new Set(res.data.map((n) => n.day)).size,
         words: res.data.reduce((a, n) => a + (n.body.trim() ? n.body.trim().split(/\s+/).length : 0), 0),
-        moods: Array.from({ length: 7 }, (_, i) => {
+        emotions: Array.from({ length: 7 }, (_, i) => {
           const date = addDays(start, i);
-          return { date, mood: mood.get(date) ?? null };
+          return { date, emotion: felt.get(date) ?? null };
         }),
       };
     })(),

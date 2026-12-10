@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { fail, fromDbError, fromZodError, type ActionResult } from "@/lib/action-result";
 import { dateSchema, idSchema } from "@/lib/validation";
 import type { Note } from "@/lib/database.types";
+import { EMOTION_VALUES } from "@/lib/emotions";
 
 // Notes save as you type, so these actions don't refresh the page: the editor keeps
 // its own copy of the list and updates it from what the server returns.
@@ -21,7 +22,8 @@ const noteSchema = z.object({
   day: dateSchema,
   title: z.string().max(200, "Up to 200 characters"),
   body: z.string().max(50000, "This note is too long"),
-  mood: z.number().int().min(1).max(5).nullable(),
+  // Sent only once 010_habit_kinds_emotions.sql has added the column.
+  emotion: z.enum(EMOTION_VALUES).nullable().optional(),
   pinned: z.boolean(),
 });
 export type NoteInput = z.input<typeof noteSchema>;

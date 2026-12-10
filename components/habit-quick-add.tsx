@@ -6,15 +6,15 @@ import { toast } from "sonner";
 import { createHabit } from "@/actions/habits";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_COLORS } from "@/lib/colors";
-import { EVERY_DAY } from "@/lib/habit-rules";
+import { EVERY_DAY, PRAYER_UNITS } from "@/lib/habit-rules";
 import type { HabitKind } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
 const KINDS: { value: HabitKind; label: string; hint: string }[] = [
-  { value: "do", label: "Do", hint: "Something to do each day" },
+  { value: "check", label: "Check", hint: "Do by check: tick it once a day" },
+  { value: "units", label: "Units", hint: "Do by unit: five prayers to start; change the units in More options" },
   { value: "avoid", label: "Avoid", hint: "Something to stay away from" },
-  { value: "prayer", label: "5 prayers", hint: "Fajr to Isha, each marked" },
 ];
 
 /**
@@ -23,7 +23,7 @@ const KINDS: { value: HabitKind; label: string; hint: string }[] = [
  */
 export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreOptions: (name: string) => void }) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<HabitKind>("do");
+  const [kind, setKind] = useState<HabitKind>("check");
   const [pending, start] = useTransition();
 
   const submit = (e: React.FormEvent) => {
@@ -32,7 +32,7 @@ export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreO
     if (!trimmed) return;
     start(async () => {
       const res = await safe(
-        createHabit({ name: trimmed, kind, target: 1, days: EVERY_DAY, color: CATEGORY_COLORS[count % CATEGORY_COLORS.length].hex }),
+        createHabit({ name: trimmed, kind, units: kind === "units" ? PRAYER_UNITS : undefined, days: EVERY_DAY, color: CATEGORY_COLORS[count % CATEGORY_COLORS.length].hex }),
       );
       if (res.ok) {
         toast.success(`Added “${trimmed}”. Check it off below.`);
@@ -52,7 +52,7 @@ export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreO
           id="habit-quick"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Add any habit… e.g. Drink 8 glasses of water"
+          placeholder="Add any habit… e.g. Morning walk"
           maxLength={80}
           autoComplete="off"
           className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
@@ -83,8 +83,8 @@ export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreO
           size="icon"
           className="size-10 shrink-0 rounded-xl text-muted-foreground"
           onClick={() => onMoreOptions(name.trim())}
-          aria-label="More options (amount, days, colour)"
-          title="More options (amount, days, colour)"
+          aria-label="More options (units, days, colour)"
+          title="More options (units, days, colour)"
         >
           <SlidersHorizontalIcon />
         </Button>

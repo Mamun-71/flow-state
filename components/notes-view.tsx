@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AngryIcon, ArrowLeftIcon, FrownIcon, LaughIcon, MehIcon, PinIcon, PlusIcon, SearchIcon, SmileIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, PinIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createNote, deleteNote, saveNote } from "@/actions/notes";
 import { NotesIcon } from "@/components/icons";
@@ -9,12 +9,10 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
-import type { Note } from "@/lib/database.types";
+import type { Emotion, Note } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
-import { MOOD_STYLES } from "@/lib/moods";
-
-export const MOODS = MOOD_STYLES.map((m, i) => ({ ...m, icon: [AngryIcon, FrownIcon, MehIcon, SmileIcon, LaughIcon][i] }));
+import { EMOTIONS, emotionOf, mostFelt } from "@/lib/emotions";
 
 /** #hashtags in the text are the note's tags (like Bear). */
 export function tagsOf(body: string): string[] {
@@ -25,7 +23,7 @@ function titleOf(n: Pick<Note, "title" | "body">) {
   return n.title.trim() || n.body.trim().split("\n")[0].slice(0, 80) || "Untitled";
 }
 
-export function NotesView({ notes: initial, today, openId }: { notes: Note[]; today: string; openId?: string }) {
+export function NotesView({ notes: initial, today, openId, emotionReady = true }: { notes: Note[]; today: string; openId?: string; emotionReady?: boolean }) {
   const [notes, setNotes] = useState(initial);
   const [selectedId, setSelectedId] = useState<string | null>(() => (openId && initial.some((n) => n.id === openId) ? openId : (initial.find((n) => n.day === today)?.id ?? initial[0]?.id ?? null)));
   // Opened from search: go straight to the note on a phone too.
@@ -125,7 +123,7 @@ export function NotesView({ notes: initial, today, openId }: { notes: Note[]; to
                 <h2 className="px-1 font-heading text-sm font-semibold">{g.title}</h2>
                 <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
                   {g.notes.map((n) => {
-                    const mood = MOODS.find((m) => m.value === n.mood);
+                    const emotion = emotionOf(n);
                     const snippet = n.title.trim() ? n.body.trim().slice(0, 90) : n.body.trim().split("\n").slice(1).join(" ").slice(0, 90);
                     return (
                       <li key={n.id}>
@@ -141,7 +139,11 @@ export function NotesView({ notes: initial, today, openId }: { notes: Note[]; to
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             {formatDayLabel(n.day, today)}
                             {n.pinned && <PinIcon className="size-3 text-primary" aria-label="Pinned" />}
-                            {mood && <mood.icon className={cn("ml-auto size-4", mood.color)} aria-label={mood.label} />}
+                            {emotion && (
+                              <span className="ml-auto text-sm leading-none" role="img" aria-label={emotion.label} title={emotion.label}>
+                                {emotion.emoji}
+                              </span>
+                            )}
                           </span>
                           <span className="truncate text-sm font-medium">{titleOf(n)}</span>
                           {snippet && <span className="line-clamp-2 text-xs text-muted-foreground">{snippet}</span>}
@@ -163,6 +165,7 @@ export function NotesView({ notes: initial, today, openId }: { notes: Note[]; to
             key={selected.id}
             note={selected}
             today={today}
+            emotionReady={emotionReady}
             onBack={() => setMobileEditing(false)}
             onSaved={(saved) => setNotes((list) => list.map((n) => (n.id === saved.id ? saved : n)))}
             onDeleted={(id) => {
@@ -198,13 +201,14 @@ function NotesLedger({ notes, today }: { notes: Note[]; today: string }) {
     d = addDays(d, -1);
   }
 
-  // Mood per day for the last 14 days (the latest note's mood that day).
-  const moodByDay = new Map<string, number>();
-  for (const n of [...notes].sort((a, b) => a.updated_at.localeCompare(b.updated_at))) if (n.mood) moodByDay.set(n.day, n.mood);
+  // Emotion per day for the last 14 days (the latest note's that day).
+  const byDay = new Map<string, ReturnType<typeof emotionOf>>();
+  for (const n of [...notes].sort((a, b) => a.updated_at.localeCompare(b.updated_at))) {
+    const e = emotionOf(n);
+    if (e) byDay.set(n.day, e);
+  }
   const strip = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
-  const moods = strip.map((day) => moodByDay.get(day)).filter((m): m is number => Boolean(m));
-  const avg = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : null;
-  const avgMood = MOODS.find((m) => m.value === avg);
+  const top = mostFelt(strip.map((day) => byDay.get(day)?.value));
 
   const words = notes.reduce((a, n) => a + (n.body.trim() ? n.body.trim().split(/\s+/).length : 0), 0);
 
@@ -227,19 +231,16 @@ function NotesLedger({ notes, today }: { notes: Note[]; today: string }) {
         {words.toLocaleString()} {words === 1 ? "word" : "words"} in all
       </LedgerEntry>
       <div className="flex min-w-0 flex-col border-t border-l p-3 sm:p-5 md:p-6 lg:border-t-0">
-        <p className="text-sm text-muted-foreground">Mood, last 14 days</p>
-        <p className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">{avgMood ? avgMood.label : "–"}</p>
-        <ol className="mt-auto flex gap-0.5 pt-3" aria-label="Mood each day">
+        <p className="text-sm text-muted-foreground">Felt most, last 14 days</p>
+        <p className="mt-2 truncate text-xl font-semibold tracking-tight sm:text-2xl">{top ? `${top.emoji} ${top.label}` : "–"}</p>
+        <ol className="mt-auto grid grid-cols-7 gap-0.5 pt-3 text-center text-xs leading-5" aria-label="Emotion each day">
           {strip.map((day) => {
-            const m = MOODS.find((x) => x.value === moodByDay.get(day));
+            const e = byDay.get(day);
             return (
-              <li
-                key={day}
-                title={`${formatDate(day, "EEE d MMM")}: ${m ? m.label : "no mood"}`}
-                className={cn("h-4 flex-1 rounded-[3px]", m ? m.bg : "bg-muted")}
-              >
+              <li key={day} title={`${formatDate(day, "EEE d MMM")}: ${e ? e.label : "none"}`} className={cn("rounded-[4px]", !e && "bg-muted")}>
+                <span aria-hidden="true">{e ? e.emoji : "\u00a0"}</span>
                 <span className="sr-only">
-                  {formatDate(day, "d MMM")}: {m ? m.label : "no mood"}
+                  {formatDate(day, "d MMM")}: {e ? e.label : "none"}
                 </span>
               </li>
             );
@@ -260,22 +261,31 @@ function LedgerEntry({ label, value, className, children }: { label: string; val
   );
 }
 
-type Draft = { day: string; title: string; body: string; mood: number | null; pinned: boolean };
+type Draft = { day: string; title: string; body: string; emotion?: Emotion | null; pinned: boolean };
 
 function NoteEditor({
   note,
   today,
+  emotionReady,
   onBack,
   onSaved,
   onDeleted,
 }: {
   note: Note;
   today: string;
+  emotionReady: boolean;
   onBack: () => void;
   onSaved: (n: Note) => void;
   onDeleted: (id: string) => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ day: note.day, title: note.title, body: note.body, mood: note.mood, pinned: note.pinned });
+  const [draft, setDraft] = useState<Draft>(() => ({
+    day: note.day,
+    title: note.title,
+    body: note.body,
+    // Before 010 there's no emotion column, so it isn't sent at all.
+    ...(emotionReady ? { emotion: emotionOf(note)?.value ?? null } : {}),
+    pinned: note.pinned,
+  }));
   const [status, setStatus] = useState<"saved" | "pending" | "saving" | "error">("saved");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -390,26 +400,37 @@ function NoteEditor({
           className="bg-transparent font-heading text-3xl font-semibold tracking-[-0.03em] outline-none placeholder:text-muted-foreground/50 md:text-4xl"
         />
 
-        <fieldset className="flex flex-wrap items-center gap-1">
-          <legend className="sr-only">Mood</legend>
-          <span className="mr-1 text-xs text-muted-foreground">Mood</span>
-          {MOODS.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              aria-pressed={draft.mood === m.value}
-              onClick={() => update({ mood: draft.mood === m.value ? null : m.value }, true)}
-              title={m.label}
-              aria-label={m.label}
-              className={cn(
-                "flex size-9 items-center justify-center rounded-xl outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-                draft.mood === m.value ? cn("bg-muted ring-1 ring-border", m.color) : "text-muted-foreground/60 hover:bg-muted hover:text-foreground",
-              )}
-            >
-              <m.icon className="size-5" />
-            </button>
-          ))}
-        </fieldset>
+        {emotionReady ? (
+          <fieldset className="flex flex-wrap items-center gap-1">
+            <legend className="sr-only">Emotion</legend>
+            <span className="mr-1 text-xs text-muted-foreground">Emotion</span>
+            {EMOTIONS.map((e) => {
+              const on = draft.emotion === e.value;
+              return (
+                <button
+                  key={e.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => update({ emotion: on ? null : e.value }, true)}
+                  title={e.label}
+                  className={cn(
+                    "flex h-8 items-center gap-1 rounded-full border px-2 text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                    on ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span className="text-base leading-none" aria-hidden="true">
+                    {e.emoji}
+                  </span>
+                  {e.label}
+                </button>
+              );
+            })}
+          </fieldset>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            To pick an emotion, run <code className="rounded bg-muted px-1 py-0.5">supabase/010_habit_kinds_emotions.sql</code> in Supabase once.
+          </p>
+        )}
 
         <label htmlFor="note-body" className="sr-only">
           Note

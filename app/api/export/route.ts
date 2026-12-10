@@ -158,7 +158,7 @@ export async function GET(request: NextRequest) {
     }
     case "notes": {
       const rows = [...rowsOf("notes")].sort((a, b) => str(a.day).localeCompare(str(b.day)) || str(a.created_at).localeCompare(str(b.created_at)));
-      csv = toCsv(rows, ["day", "title", "mood", "pinned", "body", "id"]);
+      csv = toCsv(rows, ["day", "title", "emotion", "mood", "pinned", "body", "id"]);
       break;
     }
     case "jobs": {

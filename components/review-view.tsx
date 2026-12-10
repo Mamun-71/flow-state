@@ -7,7 +7,7 @@ import { addDays, formatDate } from "@/lib/dates";
 import { compareText, weekLabel } from "@/lib/review-rules";
 import type { WeeklyReview } from "@/lib/review";
 import { MARK_CLASS, MARK_LABEL } from "@/lib/habit-marks";
-import { moodStyle } from "@/lib/moods";
+import { emotionStyle, mostFelt } from "@/lib/emotions";
 import { JOB_STATUS_LABEL, jobCode } from "@/lib/job-meta";
 import { formatTaka } from "@/lib/money-rules";
 import { formatMinutesLong } from "@/lib/time";
@@ -311,24 +311,28 @@ function TodoSection({ todos, partial }: { todos: NonNullable<WeeklyReview["todo
 }
 
 function NotesSection({ notes, elapsed, today }: { notes: NonNullable<WeeklyReview["notes"]>; elapsed: number; today: string }) {
-  const rated = notes.moods.filter((m) => m.mood);
-  const avg = rated.length ? Math.round(rated.reduce((a, m) => a + (m.mood ?? 0), 0) / rated.length) : null;
+  const top = mostFelt(notes.emotions.map((e) => e.emotion));
   return (
     <Section title="Notes" icon={<NotesIcon className="size-4.5" />} href="/notes" linkLabel="Open notes">
       <Stats
         items={[
           { label: "Days written", value: `${notes.daysWritten} of ${elapsed}` },
           { label: "Words", value: notes.words.toLocaleString() },
-          { label: "Mood", value: moodStyle(avg)?.label ?? "–" },
+          { label: "Felt most", value: top ? `${top.emoji} ${top.label}` : "–" },
         ]}
       />
-      <ol className="grid grid-cols-7 gap-1.5" aria-label="Mood each day">
-        {notes.moods.map((m) => {
-          const style = moodStyle(m.mood);
-          const label = m.date > today ? "still to come" : (style?.label ?? "no mood");
+      <ol className="grid grid-cols-7 gap-1.5" aria-label="Emotion each day">
+        {notes.emotions.map((m) => {
+          const style = emotionStyle(m.emotion);
+          const label = m.date > today ? "still to come" : (style?.label ?? "none");
           return (
             <li key={m.date} className="grid justify-items-center gap-1" title={`${formatDate(m.date, "EEE d MMM")}: ${label}`}>
-              <span className={cn("h-6 w-full rounded-md", style ? style.bg : m.date > today ? "border border-dashed" : "bg-muted")} aria-hidden="true" />
+              <span
+                className={cn("flex h-7 w-full items-center justify-center rounded-md text-base leading-none", style ? "bg-muted/60" : m.date > today ? "border border-dashed" : "bg-muted")}
+                aria-hidden="true"
+              >
+                {style?.emoji}
+              </span>
               <span className="text-[11px] text-muted-foreground" aria-hidden="true">
                 {formatDate(m.date, "EEE")}
               </span>
