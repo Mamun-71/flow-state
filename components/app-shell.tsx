@@ -112,7 +112,6 @@ function SidebarContent({
       </div>
 
       <nav aria-label="Modules" className="flex-1 overflow-y-auto px-3 pt-2">
-        {!collapsed && <p className="px-3 pb-2 text-[11px] font-medium tracking-wide text-muted-foreground">Modules</p>}
         <ul className="grid gap-1">
           {MODULES.map((m) => (
             <ModuleItem key={m.id} mod={m} active={current === m.id} collapsed={collapsed} pathname={pathname} onNavigate={onNavigate} />
@@ -143,10 +142,10 @@ function SidebarContent({
         })}
         <div className={cn("mt-1 flex items-center gap-2.5 rounded-xl px-2 py-1.5", collapsed && "flex-col px-0")}>
           <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[oklch(0.55_0.19_277)] to-[oklch(0.62_0.17_320)] text-xs font-semibold text-white uppercase shadow-sm"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1d2b4c] font-heading text-sm font-semibold text-[#f3efe3] ring-1 ring-border"
             aria-hidden="true"
           >
-            {name.trim().charAt(0) || "?"}
+            {name.trim().charAt(0).toUpperCase() || "?"}
           </span>
           {!collapsed && <span className="min-w-0 flex-1 truncate text-sm">{name}</span>}
           {!onNavigate && (
@@ -191,7 +190,7 @@ function ModuleItem({
         aria-current={active && pathname === mod.href ? "page" : undefined}
         title={collapsed ? mod.label : undefined}
         className={cn(
-          "group flex h-11 items-center gap-3 rounded-xl px-2 text-sm text-muted-foreground transition-all duration-200 outline-none hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+          "group flex h-11 items-center gap-3 rounded-xl px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
           collapsed && "justify-center px-0",
           active && "bg-primary/10 font-semibold text-foreground hover:bg-primary/12",
         )}
@@ -199,7 +198,7 @@ function ModuleItem({
         <span
           className={cn(
             "flex size-8 shrink-0 items-center justify-center rounded-lg text-primary transition-colors",
-            active ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30" : "bg-primary/10",
+            active ? "bg-primary text-primary-foreground" : "bg-primary/10",
           )}
         >
           <Icon className="size-[18px]" />
@@ -259,13 +258,13 @@ function MobileTopBar({ isAdmin, name, pathname, title }: { isAdmin: boolean; na
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
       <Logo withText={false} />
-      <span className="text-base font-semibold">{title}</span>
+      <span className="font-heading text-base font-semibold tracking-tight">{title}</span>
       <Link
         href="/settings"
-        className="ml-auto flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[oklch(0.55_0.19_277)] to-[oklch(0.62_0.17_320)] text-xs font-semibold text-white uppercase"
+        className="ml-auto flex size-9 items-center justify-center rounded-full bg-[#1d2b4c] font-heading text-sm font-semibold text-[#f3efe3] ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-label={`Settings (signed in as ${name})`}
       >
-        {name.trim().charAt(0) || "?"}
+        {name.trim().charAt(0).toUpperCase() || "?"}
       </Link>
     </header>
   );

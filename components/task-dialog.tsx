@@ -166,7 +166,7 @@ function TaskForm({
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pt-5 pb-4 pr-12">
+      <div className="flex items-start gap-3 border-b px-5 pt-5 pb-4 pr-12">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
           {isEdit ? <PencilIcon className="size-4.5" /> : <AddTaskIcon className="size-5.5" />}
         </span>
@@ -305,12 +305,12 @@ function ActualTime({ task }: { task: TaskView }) {
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5" aria-hidden="true">
         <div className="grid gap-1">
           <span className={box}>{Math.floor(minutes / 60)}</span>
-          <span className="text-center text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Hours</span>
+          <span className="text-center text-xs text-muted-foreground">Hours</span>
         </div>
         <span className="-mt-5 text-xl font-semibold text-muted-foreground">:</span>
         <div className="grid gap-1">
           <span className={box}>{pad(minutes % 60)}</span>
-          <span className="text-center text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Minutes</span>
+          <span className="text-center text-xs text-muted-foreground">Minutes</span>
         </div>
       </div>
       <p className="text-xs text-muted-foreground">

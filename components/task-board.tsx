@@ -238,7 +238,7 @@ export function TaskBoard({
               : `${dayTasks.filter((t) => t.status === "done").length} of ${dayTasks.length} done`}
           </p>
         </div>
-        <Button onClick={openAdd} className="ml-auto h-11 gap-2 rounded-xl px-4 text-sm shadow-md shadow-primary/20">
+        <Button onClick={openAdd} className="ml-auto h-11 gap-2 rounded-xl px-4 text-sm">
           <AddTaskIcon className="size-5" />
           Add task
           <kbd className="ml-1 hidden rounded-md bg-primary-foreground/15 px-1.5 py-0.5 font-sans text-[11px] md:inline">N</kbd>
@@ -439,7 +439,7 @@ function EmptyState({ date, today, onAdd }: { date: string; today: string; onAdd
       <p className="relative mt-1 max-w-xs text-sm text-muted-foreground">
         Plan your first task with an estimate, then press play when you start working.
       </p>
-      <Button className="relative mt-6 h-11 gap-2 rounded-xl px-5 shadow-md shadow-primary/20" onClick={onAdd}>
+      <Button className="relative mt-6 h-11 gap-2 rounded-xl px-5" onClick={onAdd}>
         <AddTaskIcon className="size-5" />
         Add a task
       </Button>

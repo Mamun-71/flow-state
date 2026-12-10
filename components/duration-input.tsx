@@ -75,7 +75,7 @@ export function DurationInput({
               if (e.currentTarget.value.length >= 2) document.getElementById(`${id}-minutes`)?.focus();
             }}
           />
-          <span className="text-center text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Hours</span>
+          <span className="text-center text-xs text-muted-foreground">Hours</span>
         </label>
         <span className="-mt-5 text-xl font-semibold text-muted-foreground" aria-hidden="true">
           :
@@ -93,7 +93,7 @@ export function DurationInput({
             {...minutes}
             onInput={digitsOnly}
           />
-          <span className="text-center text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Minutes</span>
+          <span className="text-center text-xs text-muted-foreground">Minutes</span>
         </label>
       </div>
       {hint && (

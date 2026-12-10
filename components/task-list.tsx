@@ -275,67 +275,81 @@ export function TaskList({
 
   return (
     <div className="grid gap-6 [&>*]:min-w-0">
-      {/* Overview: status split, time, filters */}
-      <section aria-label="Overview" className="grid gap-4 rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-          <Metric label="Tasks" value={String(overall.total)} />
-          <Metric label="Done" value={`${overall.done}`} hint={overall.total ? `${Math.round((overall.done / overall.total) * 100)}%` : undefined} />
-          <Metric label="Actual time" value={formatMinutesLong(overall.actualSeconds / 60)} />
-          <Metric label="Estimated" value={formatMinutesLong(overall.estimateMinutes)} />
+      {/* The ledger: where all the work stands */}
+      <section aria-label="Overview" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-3 flex flex-col p-5 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">Tasks</p>
+          <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">{overall.total}</p>
+          <StatusBar stats={overall} className="mt-5 h-2" />
+          <p className="mt-2">
+            <Counts stats={overall} labelled />
+          </p>
         </div>
-        <StatusBar stats={overall} className="h-2.5" />
-
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div role="radiogroup" aria-label="Filter by status" className="flex flex-wrap gap-1.5">
-            {(["all", ...STATUS_ORDER] as Filter[]).map((f) => {
-              const count = f === "all" ? overall.total : overall[f];
-              const active = filter === f;
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => f !== filter && go({ status: f })}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
-                    active && "border-primary/40 bg-primary/10 font-medium text-foreground",
-                  )}
-                >
-                  {f !== "all" && <span className={cn("size-2 rounded-full", STATUS[f].dot)} aria-hidden="true" />}
-                  {f === "all" ? "All" : STATUS[f].label}
-                  <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-2 md:ml-auto">
-            <label className="relative flex-1 md:w-64 md:flex-none">
-              <span className="sr-only">Search tasks</span>
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 rounded-xl pr-8 pl-9" />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-                >
-                  <XIcon className="size-4" />
-                </button>
-              )}
-            </label>
-            <Button
-              variant="outline"
-              className="h-9 rounded-xl"
-              onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.id)))}
-            >
-              {allCollapsed ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
-              <span className="hidden sm:inline">{allCollapsed ? "Expand all" : "Collapse all"}</span>
-            </Button>
-          </div>
-        </div>
+        <Metric
+          label="Done"
+          value={String(overall.done)}
+          hint={overall.total ? `${Math.round((overall.done / overall.total) * 100)}% of all tasks` : undefined}
+        />
+        <Metric label="Actual time" value={formatMinutesLong(overall.actualSeconds / 60)} hint="Tracked on all tasks" className="border-l" />
+        <Metric
+          label="Estimated"
+          value={formatMinutesLong(overall.estimateMinutes)}
+          hint={estimateHint(overall.actualSeconds / 60, overall.estimateMinutes)}
+          className="border-l"
+        />
       </section>
+
+      {/* Toolbar: filter, search, collapse */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div role="radiogroup" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+          {(["all", ...STATUS_ORDER] as Filter[]).map((f) => {
+            const count = f === "all" ? overall.total : overall[f];
+            const active = filter === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => f !== filter && go({ status: f })}
+                className={cn(
+                  "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                  active && "bg-background font-medium text-foreground shadow-xs",
+                )}
+              >
+                {f !== "all" && <span className={cn("size-2 rounded-full", STATUS[f].dot)} aria-hidden="true" />}
+                {f === "all" ? "All" : STATUS[f].label}
+                <span className="text-xs tabular-nums opacity-70">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2 md:ml-auto">
+          <label className="relative flex-1 md:w-64 md:flex-none">
+            <span className="sr-only">Search tasks</span>
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-10 rounded-xl pr-8 pl-9" />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <XIcon className="size-4" />
+              </button>
+            )}
+          </label>
+          <Button
+            variant="outline"
+            className="h-10 rounded-xl"
+            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groups.map((g) => g.id)))}
+          >
+            {allCollapsed ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
+            <span className="hidden sm:inline">{allCollapsed ? "Expand all" : "Collapse all"}</span>
+          </Button>
+        </div>
+      </div>
 
       <div aria-busy={loading} className={cn("grid gap-6 transition-opacity [&>*]:min-w-0", loading && "pointer-events-none opacity-60")}>
         {groups.length === 0 ? (
@@ -385,14 +399,12 @@ export function TaskList({
   );
 }
 
-function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Metric({ label, value, hint, className }: { label: string; value: string; hint?: string; className?: string }) {
   return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">
-        {value}
-        {hint && <span className="ml-1.5 text-sm font-normal text-muted-foreground">{hint}</span>}
-      </p>
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", className)}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -418,14 +430,15 @@ function StatusBar({ stats, className }: { stats: Rollup; className?: string }) 
   );
 }
 
-function Counts({ stats }: { stats: Rollup }) {
+/** Status counts with a dot each; `labelled` spells out the status names. */
+function Counts({ stats, labelled }: { stats: Rollup; labelled?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
       {STATUS_ORDER.filter((s) => stats[s] > 0).map((s) => (
         <span key={s} className="inline-flex items-center gap-1" title={STATUS[s].label}>
           <span className={cn("size-1.5 rounded-full", STATUS[s].dot)} aria-hidden="true" />
           {stats[s]}
-          <span className="sr-only"> {STATUS[s].label}</span>
+          <span className={labelled ? undefined : "sr-only"}> {STATUS[s].label.toLowerCase()}</span>
         </span>
       ))}
     </span>
@@ -450,17 +463,19 @@ function CategorySection({
   const timeRatio = s.estimateMinutes ? s.actualSeconds / 60 / s.estimateMinutes : 0;
 
   return (
-    <section aria-label={group.name} className="min-w-0 overflow-hidden rounded-3xl border bg-card shadow-xs">
+    <section aria-label={group.name} className="min-w-0 overflow-hidden rounded-3xl border bg-card">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         className="relative grid w-full gap-3 px-4 py-4 text-left outline-none hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset md:px-5"
       >
-        <span className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} aria-hidden="true" />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ChevronDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-          <h2 className="font-heading text-base font-semibold">{group.name}</h2>
+          <h2 className="flex items-center gap-2 font-heading text-base font-semibold">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+            {group.name}
+          </h2>
           <span className="text-sm text-muted-foreground tabular-nums">
             {s.done}/{s.total} done
           </span>
@@ -484,7 +499,7 @@ function CategorySection({
           {group.subs.map((sub) => (
             <div key={sub.id} className="grid min-w-0 gap-1.5">
               <div className="flex items-center gap-2 px-2 text-xs">
-                <span className="min-w-0 truncate font-semibold tracking-wide text-muted-foreground uppercase">{sub.name}</span>
+                <span className="min-w-0 truncate font-medium text-foreground/80">{sub.name}</span>
                 <span className="shrink-0 text-muted-foreground tabular-nums">
                   {sub.stats.done}/{sub.stats.total}
                 </span>
@@ -667,4 +682,11 @@ function StatusMenu({ task, onChange }: { task: TaskView; onChange: (status: Tas
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** How actual time compares with the estimate, in words. */
+function estimateHint(actualMinutes: number, estimateMinutes: number) {
+  if (!estimateMinutes) return undefined;
+  const pct = Math.round((actualMinutes / estimateMinutes) * 100);
+  return pct <= 100 ? `${pct}% of it spent so far` : `Actual time is ${pct - 100}% over`;
 }

@@ -90,10 +90,10 @@ export const TaskCard = forwardRef<HTMLDivElement, Props>(function TaskCard(
         }
       }}
       className={cn(
-        "group/card relative cursor-pointer overflow-hidden rounded-2xl border bg-card py-3.5 pr-3 pl-4 text-card-foreground shadow-xs transition-[box-shadow,opacity,border-color,transform] outline-none",
-        "hover:-translate-y-px hover:border-foreground/15 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/card relative cursor-pointer overflow-hidden rounded-2xl border bg-card py-3.5 pr-3 pl-4 text-card-foreground shadow-xs transition-[opacity,border-color,background-color] outline-none",
+        "hover:border-foreground/20 focus-visible:ring-3 focus-visible:ring-ring/50",
         selected && "border-ring/60",
-        running && "border-status-progress/40 bg-gradient-to-br from-status-progress/[0.07] to-card shadow-md ring-1 ring-status-progress/20",
+        running && "border-status-progress/50 bg-status-progress/[0.07] ring-1 ring-status-progress/20",
         done && "opacity-70 hover:opacity-95",
         className,
       )}
