@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useState } from "react";
-import { ArrowRightIcon, PlusIcon, SparklesIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
 import { seedMoneyDefaults } from "@/actions/money";
 import { EntryDialog } from "@/components/money/entry-dialog";
@@ -36,48 +36,40 @@ export function MoneyOverview({ data, today }: { data: Data; today: string }) {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <MonthSwitcher month={data.month} thisMonth={thisMonth} base="/money" />
-        <Button onClick={() => setDialog({})} className="ml-auto h-11 gap-2 rounded-xl px-4 shadow-md shadow-primary/20">
+        <Button onClick={() => setDialog({})} className="ml-auto h-11 gap-2 rounded-xl px-4">
           <PlusIcon /> Add entry
         </Button>
       </div>
 
-      {/* Headline: what you have, and this month's flow */}
-      <section aria-label="Summary" className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)]">
-        <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[0.14] via-card to-card p-5 shadow-sm">
-          <p className="text-sm text-muted-foreground">Total balance</p>
-          <p className={cn("mt-1 text-4xl font-bold tracking-tight tabular-nums", data.totalBalance < 0 && "text-destructive")}>{formatTaka(data.totalBalance)}</p>
-          <ul className="mt-4 flex flex-wrap gap-1.5">
+      {/* The month's ledger: what you have, then what came in, went out and stayed */}
+      <section aria-label="Summary" className="grid overflow-hidden rounded-3xl border bg-card sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="p-5 sm:col-span-3 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">Balance, all accounts</p>
+          <p className={cn("mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums", data.totalBalance < 0 && "text-destructive")}>
+            {formatTaka(data.totalBalance)}
+          </p>
+          <ul className="mt-5 grid gap-1.5 text-sm">
             {liveAccounts.map((a) => (
-              <li key={a.id} className="inline-flex items-center gap-1.5 rounded-full border bg-background/70 px-2.5 py-1 text-xs">
-                <span className="size-2 rounded-full" style={{ backgroundColor: a.color ?? "var(--primary)" }} aria-hidden="true" />
-                <span className="text-muted-foreground">{a.name}</span>
-                <span className={cn("font-semibold tabular-nums", a.balance < 0 && "text-destructive")}>{formatTaka(a.balance, { compact: true })}</span>
+              <li key={a.id} className="flex items-center gap-2">
+                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: a.color ?? "var(--primary)" }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{a.name}</span>
+                <span className={cn("font-medium tabular-nums", a.balance < 0 && "text-destructive")}>{formatTaka(a.balance)}</span>
               </li>
             ))}
           </ul>
         </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <Figure label="Income" value={formatTaka(data.income)} tone="good" />
-          <Figure
-            label="Spent"
-            value={formatTaka(spent)}
-            hint={
-              change === null ? undefined : (
-                <span className={cn("inline-flex items-center gap-0.5", change > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
-                  {change > 0 ? <TrendingUpIcon className="size-3.5" /> : <TrendingDownIcon className="size-3.5" />}
-                  {Math.abs(Math.round(change * 100))}% vs last month
-                </span>
-              )
-            }
-          />
-          <Figure
-            label="Saved"
-            value={formatTaka(data.net)}
-            tone={data.net >= 0 ? "good" : "bad"}
-            hint={savingsRate !== null ? `${Math.round(savingsRate * 100)}% of income` : undefined}
-          />
-        </div>
+        <Figure label="Income" value={formatTaka(data.income)} tone="good" hint={incomeHint(data.entries.filter((e) => e.kind === "income").length)} />
+        <Figure
+          label="Spent"
+          value={formatTaka(spent)}
+          hint={change === null ? "Expenses and transfer fees" : `${Math.abs(Math.round(change * 100))}% ${change > 0 ? "more" : "less"} than last month`}
+        />
+        <Figure
+          label="Saved"
+          value={formatTaka(data.net)}
+          tone={data.net >= 0 ? undefined : "bad"}
+          hint={savingsRate !== null ? `${Math.round(savingsRate * 100)}% of what came in` : "Nothing came in yet"}
+        />
       </section>
 
       <Card title="This month, day by day" sub="Tap a day to see its entries">
@@ -116,13 +108,13 @@ export function MoneyOverview({ data, today }: { data: Data; today: string }) {
   );
 }
 
-function Figure({ label, value, tone, hint }: { label: string; value: string; tone?: "good" | "bad"; hint?: React.ReactNode }) {
+function Figure({ label, value, tone, hint }: { label: string; value: string; tone?: "good" | "bad"; hint?: string }) {
   return (
-    <div className="flex flex-col justify-between rounded-3xl border bg-card p-4 shadow-xs">
-      <p className="text-xs text-muted-foreground">{label}</p>
+    <div className="flex min-w-0 flex-col border-t p-5 sm:[&:not(:nth-child(2))]:border-l md:p-6 lg:border-t-0 lg:border-l">
+      <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-2 text-xl font-bold tracking-tight tabular-nums sm:text-2xl",
+          "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
           tone === "good" && "text-emerald-600 dark:text-emerald-400",
           tone === "bad" && "text-destructive",
         )}
@@ -306,4 +298,8 @@ function Welcome() {
       </div>
     </div>
   );
+}
+
+function incomeHint(n: number) {
+  return n === 0 ? "Nothing came in yet" : `${n} ${n === 1 ? "entry" : "entries"} this month`;
 }

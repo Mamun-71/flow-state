@@ -45,8 +45,8 @@ export function NowCard({ tasks, index = 0 }: { tasks: NowTask[]; index?: number
       ref={ref}
       style={{ "--i": index } as React.CSSProperties}
       className={cn(
-        "enter lift relative flex flex-col overflow-hidden rounded-3xl border p-4 shadow-xs md:p-5",
-        running ? "sheen border-primary/30 bg-gradient-to-br from-primary/[0.12] via-card to-card" : "bg-card",
+        "relative flex flex-col overflow-hidden rounded-3xl border p-5 transition-colors duration-300",
+        running ? "border-primary/40 bg-primary/[0.07]" : "bg-card",
       )}
     >
       <div key={isRunning ? "running" : "resume"} className="flex flex-1 flex-col animate-in fade-in-0 slide-in-from-bottom-1 duration-300">

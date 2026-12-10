@@ -73,13 +73,11 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
     <div className="grid gap-8">
       {quickAdd}
       {/* Review: check in for today or the two days before */}
-      <section aria-label="Daily review" className="grid gap-4 rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-        <div className="flex flex-wrap items-center gap-3">
+      <section aria-label="Daily check-in" className="grid gap-5 rounded-3xl border bg-card p-5 md:p-6">
+        <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0">
-            <h2 className="font-heading text-lg font-semibold tracking-tight">Review {day === today ? "today" : formatDayLabel(day, today).toLowerCase()}</h2>
-            <p className="text-sm text-muted-foreground">
-              {scheduled.length ? `${kept} of ${scheduled.length} kept` : "Nothing scheduled"} · {formatDate(day, "EEEE, d MMMM")}
-            </p>
+            <h2 className="font-heading text-lg font-semibold tracking-tight">Check in for {day === today ? "today" : formatDayLabel(day, today).toLowerCase()}</h2>
+            <p className="text-sm text-muted-foreground">{formatDate(day, "EEEE, d MMMM")}</p>
           </div>
           <nav aria-label="Day" className="ml-auto flex gap-1 rounded-xl bg-muted p-1">
             {days.map((d) => (
@@ -97,6 +95,32 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
             ))}
           </nav>
         </div>
+        {scheduled.length > 0 && (
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+            <p className="font-heading leading-none font-semibold tracking-[-0.04em] tabular-nums">
+              <span className="text-5xl">{kept}</span>
+              <span className="text-2xl text-muted-foreground"> of {scheduled.length}</span>
+              <span className="ml-2 font-sans text-sm font-normal tracking-normal text-muted-foreground">kept</span>
+            </p>
+            <ol className="flex h-2.5 min-w-40 flex-1 gap-[3px]" aria-label="Each habit this day">
+              {scheduled.map((h) => {
+                const status = h.logs[day]?.status;
+                return (
+                  <li
+                    key={h.id}
+                    title={`${h.name}: ${status ? MARK_LABEL[status] : "not marked yet"}`}
+                    className={cn("flex-1 rounded-full", status ? MARK_CLASS[status] : "bg-muted")}
+                  >
+                    <span className="sr-only">
+                      {h.name}: {status ? MARK_LABEL[status] : "not marked yet"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
+        {scheduled.length === 0 && <p className="text-sm text-muted-foreground">Nothing is scheduled for this day.</p>}
         {scheduled.length > 0 && <HabitCheckin key={day} habits={scheduled} day={day} />}
         {others.length > 0 && (
           <details className="group">
@@ -205,11 +229,13 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
   const isPrayer = habit.kind === "prayer";
 
   return (
-    <article className="relative overflow-hidden rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-      <span className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} aria-hidden="true" />
+    <article className="rounded-3xl border bg-card p-5">
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">{habit.name}</h3>
+          <h3 className="flex items-center gap-2 font-heading text-[1.05rem] font-semibold tracking-tight">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+            <span className="truncate">{habit.name}</span>
+          </h3>
           <p className="text-xs text-muted-foreground">
             {KIND_LABEL[habit.kind]}
             {habit.kind === "do" && habit.target > 1 ? ` · ${habit.target}${habit.unit ? ` ${habit.unit}` : ""} a day` : ""} · {daysLabel(habit.days)}
@@ -234,21 +260,21 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
         </DropdownMenu>
       </header>
 
-      <dl className="mt-4 grid grid-cols-3 gap-3">
-        <div>
+      <dl className="mt-4 grid grid-cols-3 divide-x rounded-2xl border">
+        <div className="px-3 py-2.5">
           <dt className="text-xs text-muted-foreground">Streak</dt>
-          <dd className={cn("flex items-center gap-1 text-2xl font-bold tabular-nums", s.current > 0 && "text-status-over")}>
-            <FlameIcon className="size-5" />
+          <dd className={cn("flex items-center gap-1 text-xl font-semibold tabular-nums", s.current > 0 && "text-status-over")}>
+            {s.current > 0 && <FlameIcon className="size-4.5" aria-hidden="true" />}
             {s.current}
           </dd>
         </div>
-        <div>
+        <div className="px-3 py-2.5">
           <dt className="text-xs text-muted-foreground">Best</dt>
-          <dd className="text-2xl font-bold tabular-nums">{s.best}</dd>
+          <dd className="text-xl font-semibold tabular-nums">{s.best}</dd>
         </div>
-        <div>
+        <div className="px-3 py-2.5">
           <dt className="text-xs text-muted-foreground">{habit.kind === "avoid" ? "Clean days" : "Kept days"}</dt>
-          <dd className="text-2xl font-bold tabular-nums">{s.keptDays}</dd>
+          <dd className="text-xl font-semibold tabular-nums">{s.keptDays}</dd>
         </div>
       </dl>
 

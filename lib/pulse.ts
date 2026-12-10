@@ -2,8 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayStart, formatDate, splitByDay, weekStart } from "@/lib/dates";
 
-/** A day counts toward the streak with at least this much study. */
-export const STREAK_MIN_SECONDS = 30 * 60;
+import { STREAK_MIN_SECONDS } from "@/lib/streak";
+export { STREAK_MIN_SECONDS };
 /** How far back the streak and "best streak" look. */
 const LOOKBACK_DAYS = 180;
 
