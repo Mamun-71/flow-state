@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayStart, formatDate, splitByDay, weekStart } from "@/lib/dates";
 
-import { STREAK_MIN_SECONDS } from "@/lib/streak";
+import { STREAK_MIN_SECONDS, studyStreaks } from "@/lib/streak";
 export { STREAK_MIN_SECONDS };
 /** How far back the streak and "best streak" look. */
 const LOOKBACK_DAYS = 180;
@@ -63,17 +63,7 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
   }
 
   // ── Streak ────────────────────────────────────────────────
-  const counts = (d: string) => (perDay.get(d) ?? 0) >= STREAK_MIN_SECONDS;
-  const todayCounts = counts(today);
-  let current = 0;
-  // Today still in progress: a streak through yesterday is alive.
-  for (let d = todayCounts ? today : addDays(today, -1); counts(d); d = addDays(d, -1)) current++;
-  let best = 0;
-  let run = 0;
-  for (let i = LOOKBACK_DAYS; i >= 0; i--) {
-    run = counts(addDays(today, -i)) ? run + 1 : 0;
-    best = Math.max(best, run);
-  }
+  const { current, best, endCounts: todayCounts } = studyStreaks((d) => perDay.get(d) ?? 0, addDays(today, -LOOKBACK_DAYS), today);
   const recent = Array.from({ length: 14 }, (_, i) => {
     const date = addDays(today, i - 13);
     return { date, seconds: perDay.get(date) ?? 0 };
@@ -95,7 +85,7 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
   for (let i = 0; i < elapsed; i++) lastWeekSeconds += perDay.get(addDays(thisWeek, i - 7)) ?? 0;
 
   return {
-    streak: { current, best: Math.max(best, current), todayCounts, todaySeconds: perDay.get(today) ?? 0, recent },
+    streak: { current, best, todayCounts, todaySeconds: perDay.get(today) ?? 0, recent },
     week: {
       days,
       totalSeconds: days.reduce((s, d) => s + d.seconds, 0),

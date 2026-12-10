@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   applicationName: "DaybookLife",
   description: "Your daily book: study hours, money, habits, to-dos and notes in one place.",
   robots: { index: false, follow: false },
+  // iPhone: "Add to Home Screen" opens full-screen with this name.
+  appleWebApp: { capable: true, title: "DaybookLife", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

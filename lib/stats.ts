@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/data";
 import { TZ, addDays, dayStart, formatDate, periodRange, splitByDay, todayStr, weekStart, type Period } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
+import { studyStreaks } from "@/lib/streak";
 
 export type ChartBucket = { key: string; label: string; trackedHours: number; plannedHours: number };
 
@@ -216,17 +217,7 @@ export async function getStats(period: Period): Promise<Stats> {
     days.push({ day, seconds: Math.round(perDay.get(day) ?? 0) });
   }
   const studied = (s: number) => s >= STUDY_DAY_SECONDS;
-  let longestStreak = 0;
-  let run = 0;
-  for (const d of days) {
-    run = studied(d.seconds) ? run + 1 : 0;
-    longestStreak = Math.max(longestStreak, run);
-  }
-  // Today still counts as "in progress": the streak can end yesterday.
-  let currentStreak = 0;
-  let i = days.length - 1;
-  if (i >= 0 && !studied(days[i].seconds)) i -= 1;
-  for (; i >= 0 && studied(days[i].seconds); i -= 1) currentStreak += 1;
+  const { current: currentStreak, best: longestStreak } = studyStreaks((d) => Math.round(perDay.get(d) ?? 0), range.startDate, range.endDate, STUDY_DAY_SECONDS);
   const best = days.reduce<{ day: string; seconds: number } | null>((b, d) => (d.seconds > (b?.seconds ?? 0) ? d : b), null);
 
   // ── Rhythm: hour of day and weekday ───────────────────────
