@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { EDIT_WINDOW_DAYS, EVERY_DAY, HABIT_KINDS, daysLabel, isScheduled } from "@/lib/habit-rules";
 import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { HabitView } from "@/lib/habits";
-import type { Habit } from "@/lib/database.types";
+import type { Habit, HabitKind } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 import { MARK_CLASS, MARK_LABEL } from "@/lib/habit-marks";
@@ -22,10 +22,10 @@ import { MARK_CLASS, MARK_LABEL } from "@/lib/habit-marks";
 const KIND_LABEL = Object.fromEntries(HABIT_KINDS.map((k) => [k.value, k.label])) as Record<string, string>;
 
 export function HabitsView({ active, archived, day, today }: { active: HabitView[]; archived: HabitView[]; day: string; today: string }) {
-  const [dialog, setDialog] = useState<{ habit?: Habit; name?: string } | null>(null);
-  const quickAdd = <HabitQuickAdd count={active.length + archived.length} onMoreOptions={(name) => setDialog({ name })} />;
+  const [dialog, setDialog] = useState<{ habit?: Habit; name?: string; kind?: HabitKind } | null>(null);
+  const quickAdd = <HabitQuickAdd count={active.length + archived.length} onMoreOptions={(name, kind) => setDialog({ name, kind })} />;
   const dialogEl = (
-    <HabitDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} habit={dialog?.habit} initialName={dialog?.name} />
+    <HabitDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} habit={dialog?.habit} initialName={dialog?.name} initialKind={dialog?.kind} />
   );
   const [confirmDelete, setConfirmDelete] = useState<HabitView | null>(null);
 

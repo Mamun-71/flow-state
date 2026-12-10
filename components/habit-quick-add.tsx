@@ -6,22 +6,22 @@ import { toast } from "sonner";
 import { createHabit } from "@/actions/habits";
 import { Button } from "@/components/ui/button";
 import { CATEGORY_COLORS } from "@/lib/colors";
-import { EVERY_DAY, PRAYER_UNITS } from "@/lib/habit-rules";
+import { EVERY_DAY } from "@/lib/habit-rules";
 import type { HabitKind } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
 const KINDS: { value: HabitKind; label: string; hint: string }[] = [
   { value: "check", label: "Check", hint: "Do by check: tick it once a day" },
-  { value: "units", label: "Units", hint: "Do by unit: five prayers to start; change the units in More options" },
+  { value: "units", label: "Units", hint: "Do by unit: opens the form to type your units" },
   { value: "avoid", label: "Avoid", hint: "Something to stay away from" },
 ];
 
 /**
- * Add any habit in one line: type a name, pick Do / Avoid / 5 prayers, press Enter.
+ * Add any habit in one line: type a name, pick Check / Units / Avoid, press Enter.
  * It starts as every day; "More options" opens the full form with the name filled in.
  */
-export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreOptions: (name: string) => void }) {
+export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreOptions: (name: string, kind?: HabitKind) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<HabitKind>("check");
   const [pending, start] = useTransition();
@@ -30,9 +30,11 @@ export function HabitQuickAdd({ count, onMoreOptions }: { count: number; onMoreO
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    // Unit habits need their units typed in, so they open the full form.
+    if (kind === "units") return onMoreOptions(trimmed, "units");
     start(async () => {
       const res = await safe(
-        createHabit({ name: trimmed, kind, units: kind === "units" ? PRAYER_UNITS : undefined, days: EVERY_DAY, color: CATEGORY_COLORS[count % CATEGORY_COLORS.length].hex }),
+        createHabit({ name: trimmed, kind, days: EVERY_DAY, color: CATEGORY_COLORS[count % CATEGORY_COLORS.length].hex }),
       );
       if (res.ok) {
         toast.success(`Added “${trimmed}”. Check it off below.`);

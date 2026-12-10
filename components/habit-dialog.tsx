@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils";
 
 const numbered = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
 
-const PRESETS: { label: string; name: string; kind: HabitKind; units?: string[]; unit?: string; color: string }[] = [
+const PRESETS: { label: string; name: string; kind: HabitKind; units?: string[]; color: string }[] = [
   { label: "Five prayers", name: "Namaz", kind: "units", units: PRAYER_UNITS, color: "#1baf7a" },
-  { label: "Water, 8 glasses", name: "Drink water", kind: "units", units: numbered(8), unit: "glasses", color: "#2a78d6" },
+  { label: "Water, 8 glasses", name: "Drink water", kind: "units", units: numbered(8), color: "#2a78d6" },
   { label: "Exercise", name: "Exercise", kind: "check", color: "#eb6834" },
   { label: "Read Quran", name: "Read Quran", kind: "check", color: "#4a3aa7" },
   { label: "No smoking", name: "No smoking", kind: "avoid", color: "#e34948" },
@@ -32,27 +32,29 @@ export function HabitDialog({
   onOpenChange,
   habit,
   initialName,
+  initialKind,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   habit?: Habit;
   /** Prefill the name of a new habit (from the quick entry). */
   initialName?: string;
+  /** Start a new habit as this kind (the quick entry's choice). */
+  initialKind?: HabitKind;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-lg">
-        {open && <HabitForm key={habit?.id ?? "new"} habit={habit} initialName={initialName} onDone={() => onOpenChange(false)} />}
+        {open && <HabitForm key={habit?.id ?? "new"} habit={habit} initialName={initialName} initialKind={initialKind} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?: string; onDone: () => void }) {
+function HabitForm({ habit, initialName, initialKind, onDone }: { habit?: Habit; initialName?: string; initialKind?: HabitKind; onDone: () => void }) {
   const [name, setName] = useState(habit?.name ?? initialName ?? "");
-  const [kind, setKind] = useState<HabitKind>(habit?.kind ?? "check");
-  const [units, setUnits] = useState<string[]>(habit?.units?.length ? habit.units : PRAYER_UNITS);
-  const [unit, setUnit] = useState(habit?.unit ?? "");
+  const [kind, setKind] = useState<HabitKind>(habit?.kind ?? initialKind ?? "check");
+  const [units, setUnits] = useState<string[]>(habit?.units?.length ? habit.units : ["", "", ""]);
   const [days, setDays] = useState(habit?.days ?? EVERY_DAY);
   const [color, setColor] = useState<string>(habit?.color ?? CATEGORY_COLORS[0].hex);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -63,22 +65,25 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
     setName(p.name);
     setKind(p.kind);
     if (p.units) setUnits(p.units);
-    setUnit(p.unit ?? "");
     setDays(EVERY_DAY);
     setColor(p.color);
     setErrors({});
   };
 
-  /** Change how many units; new ones continue the numbering, removed ones drop off the end. */
+  /** Change how many units: new boxes are empty to type in, removed ones drop off the end. */
   const resize = (n: number) => {
     const count = Math.min(MAX_UNITS, Math.max(1, n));
-    const allNumbers = units.every((u) => /^\d+$/.test(u));
-    setUnits(Array.from({ length: count }, (_, i) => units[i] ?? (allNumbers || units.length === 0 ? String(i + 1) : `Part ${i + 1}`)));
+    setUnits(Array.from({ length: count }, (_, i) => units[i] ?? ""));
   };
+  const unitError = errors.units ?? Object.entries(errors).find(([k]) => k.startsWith("units."))?.[1];
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input: HabitInput = { name, kind, units: kind === "units" ? units : undefined, unit, days, color };
+    if (kind === "units" && units.some((u) => !u.trim())) {
+      setErrors({ units: "Type a name or number in every unit" });
+      return;
+    }
+    const input: HabitInput = { name, kind, units: kind === "units" ? units.map((u) => u.trim()) : undefined, days, color };
     startTransition(async () => {
       const res = await safe(habit ? updateHabit(habit.id, input) : createHabit(input));
       if (res.ok) {
@@ -149,9 +154,9 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
         </fieldset>
 
         {kind === "units" && (
-          <fieldset className="grid gap-3 rounded-2xl border p-3.5">
-            <legend className="px-1 text-sm font-medium">Units</legend>
-            <div className="flex flex-wrap items-center gap-3">
+          <fieldset className="grid gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <legend className="text-sm font-medium">Units</legend>
               <div className="flex items-center gap-1" role="group" aria-label="Number of units">
                 <Button type="button" variant="outline" size="icon-sm" className="size-9 rounded-lg" disabled={units.length <= 1} onClick={() => resize(units.length - 1)} aria-label="One unit fewer">
                   <MinusIcon />
@@ -163,14 +168,6 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
                   <PlusIcon />
                 </Button>
               </div>
-              <div className="flex gap-1.5 text-xs">
-                <button type="button" className="rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setUnits(PRAYER_UNITS)}>
-                  Five prayers
-                </button>
-                <button type="button" className="rounded-md px-1.5 py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setUnits(numbered(units.length))}>
-                  Number them
-                </button>
-              </div>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {units.map((u, i) => (
@@ -179,17 +176,14 @@ function HabitForm({ habit, initialName, onDone }: { habit?: Habit; initialName?
                   value={u}
                   onChange={(e) => setUnits(units.map((x, j) => (j === i ? e.target.value : x)))}
                   maxLength={20}
-                  aria-label={`Unit ${i + 1} name`}
-                  aria-invalid={!u.trim()}
-                  className="h-9"
+                  placeholder={`Unit ${i + 1}`}
+                  aria-label={`Unit ${i + 1}`}
+                  aria-invalid={Boolean(unitError) && !u.trim()}
+                  className="h-10"
                 />
               ))}
             </div>
-            <FieldError message={errors.units ?? Object.entries(errors).find(([k]) => k.startsWith("units."))?.[1]} />
-            <div className="grid gap-1.5">
-              <Label htmlFor="habit-unit">What they are (optional)</Label>
-              <Input id="habit-unit" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} placeholder="prayers, glasses, pages…" className="h-9" />
-            </div>
+            <FieldError message={unitError} />
           </fieldset>
         )}
 
