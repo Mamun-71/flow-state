@@ -2,9 +2,20 @@
 
 import Link from "next/link";
 import { startTransition, useState } from "react";
-import { ArrowRightIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon, Repeat2Icon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
-import { seedMoneyDefaults } from "@/actions/money";
+import { seedMoneyDefaults, stopRecurring } from "@/actions/money";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { repeatLabel } from "@/lib/repeat-rules";
 import { EntryDialog } from "@/components/money/entry-dialog";
 import { EntryRow, MonthSwitcher } from "@/components/money/shared";
 import { MoneyIcon } from "@/components/icons";
@@ -12,7 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { formatTaka } from "@/lib/money-rules";
 import { formatDate } from "@/lib/dates";
 import type { AccountView, MoneyData } from "@/lib/money";
-import type { MoneyCategory, MoneyEntry } from "@/lib/database.types";
+import type { MoneyCategory, MoneyEntry, MoneyRecurring } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +114,9 @@ export function MoneyOverview({ data, today }: { data: Data; today: string }) {
         )}
       </Card>
 
-      <EntryDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} entry={dialog?.entry} accounts={data.accounts} categories={data.categories} today={today} />
+      {data.recurring && data.recurring.length > 0 && <Repeating items={data.recurring} accounts={accounts} categories={categories} today={today} />}
+
+      <EntryDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} entry={dialog?.entry} accounts={data.accounts} categories={data.categories} today={today} recurring={data.recurring} />
     </div>
   );
 }
@@ -302,4 +315,76 @@ function Welcome() {
 
 function incomeHint(n: number) {
   return n === 0 ? "Nothing came in yet" : `${n} ${n === 1 ? "entry" : "entries"} this month`;
+}
+
+/** Rent, bills, salary: what comes round again, when it's next, and a way to stop it. */
+function Repeating({
+  items,
+  accounts,
+  categories,
+  today,
+}: {
+  items: MoneyRecurring[];
+  accounts: Map<string, AccountView>;
+  categories: Map<string, MoneyCategory>;
+  today: string;
+}) {
+  const [stopping, setStopping] = useState<MoneyRecurring | null>(null);
+  const name = (r: MoneyRecurring) =>
+    r.note || (r.category_id ? categories.get(r.category_id)?.name : null) || (r.kind === "transfer" ? `Transfer to ${accounts.get(r.to_account_id ?? "")?.name ?? "account"}` : r.kind === "income" ? "Income" : "Expense");
+  return (
+    <Card title="Repeating" sub={`${items.length} set up`}>
+      <ul className="-mx-1 divide-y">
+        {items.map((r) => {
+          const cat = r.category_id ? categories.get(r.category_id) : undefined;
+          return (
+            <li key={r.id} className="flex items-center gap-3 px-1 py-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground" style={cat?.color ? { color: cat.color } : undefined}>
+                <Repeat2Icon className="size-4.5" />
+              </span>
+              <span className="grid min-w-0 flex-1">
+                <span className="truncate text-sm font-medium">{name(r)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {repeatLabel(r.every, r.next_day, r.anchor_day)}, next {r.next_day === today ? "today" : formatDate(r.next_day, "d MMM")}
+                </span>
+              </span>
+              <span className={cn("text-sm font-medium tabular-nums", r.kind === "income" && "text-emerald-600 dark:text-emerald-400")}>
+                {r.kind === "income" ? "+" : ""}
+                {formatTaka(r.amount_poisha)}
+              </span>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setStopping(r)} aria-label={`Stop repeating “${name(r)}”`}>
+                Stop
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <AlertDialog open={stopping !== null} onOpenChange={(open) => !open && setStopping(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop repeating “{stopping ? name(stopping) : ""}”?</AlertDialogTitle>
+            <AlertDialogDescription>Nothing more will be added from now on. The entries it already added stay in your ledger.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                const r = stopping;
+                setStopping(null);
+                if (!r) return;
+                startTransition(async () => {
+                  const res = await safe(stopRecurring(r.id));
+                  if (res.ok) toast.success("Stopped");
+                  else toast.error(res.error);
+                });
+              }}
+            >
+              Stop it
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
 }

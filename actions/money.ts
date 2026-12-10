@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { fail, fromDbError, fromZodError, type ActionResult } from "@/lib/action-result";
 import { dateSchema, idSchema } from "@/lib/validation";
 import { DEFAULT_ACCOUNTS, DEFAULT_CATEGORIES } from "@/lib/money-rules";
+import { advance } from "@/lib/repeat-rules";
+import { missingTable } from "@/lib/modules-data";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional();
 const poisha = z.number().int().min(1, "Enter an amount").max(100_000_000_000, "That's too large");
@@ -135,6 +137,8 @@ const entrySchema = z
       .max(300, "Up to 300 characters")
       .optional()
       .transform((v) => (v ? v : null)),
+    // New entries only: make it repeat from this date.
+    repeat: z.enum(["weekly", "monthly", "yearly"]).nullable().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.kind === "transfer") {
@@ -161,6 +165,35 @@ export async function saveEntry(id: string | null, input: EntryInput): Promise<A
     note: v.note,
   };
   const { supabase } = await requireUser();
+  if (!id && v.repeat) {
+    // The template first, then this entry as its first occurrence.
+    const anchor = Number(v.day.slice(8, 10));
+    const { data: template, error: tError } = await supabase
+      .from("money_recurring")
+      .insert({
+        kind: row.kind,
+        amount_poisha: row.amount_poisha,
+        fee_poisha: row.fee_poisha,
+        account_id: row.account_id,
+        to_account_id: row.to_account_id,
+        category_id: row.category_id,
+        note: row.note,
+        every: v.repeat,
+        anchor_day: anchor,
+        next_day: advance(v.day, v.repeat, anchor),
+      })
+      .select("id")
+      .single();
+    if (missingTable(tError)) return fail("Repeating entries need a one-time database step (009_repeats.sql).");
+    if (tError) return fromDbError(tError, "Couldn't set up the repeat.");
+    const { error } = await supabase.from("money_entries").insert({ ...row, recurring_id: template.id });
+    if (error) {
+      await supabase.from("money_recurring").delete().eq("id", template.id);
+      return fromDbError(error, "Couldn't save the entry.");
+    }
+    refresh();
+    return { ok: true };
+  }
   const { error } = id ? await supabase.from("money_entries").update(row).eq("id", id) : await supabase.from("money_entries").insert(row);
   if (error) return fromDbError(error, "Couldn't save the entry.");
   refresh();
@@ -172,6 +205,16 @@ export async function deleteEntry(id: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("money_entries").delete().eq("id", id);
   if (error) return fromDbError(error, "Couldn't delete the entry.");
+  refresh();
+  return { ok: true };
+}
+
+/** Stop a repeating entry. The entries it already added stay. */
+export async function stopRecurring(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return fail("Invalid repeat");
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("money_recurring").delete().eq("id", id);
+  if (error) return fromDbError(error, "Couldn't stop it.");
   refresh();
   return { ok: true };
 }

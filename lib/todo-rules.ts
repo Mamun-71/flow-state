@@ -1,4 +1,5 @@
 import { addDays, diffDays, formatDate } from "@/lib/dates";
+import type { Repeat } from "@/lib/database.types";
 
 export const PRIORITIES = [
   { value: 0, label: "None", short: "", color: "text-muted-foreground", ring: "border-muted-foreground/40", dot: "bg-muted-foreground/40" },
@@ -24,11 +25,14 @@ export function dueLabel(due: string, today: string): { text: string; tone: "ove
  * Pull a due date and priority off the END of quick-add text, so words in the
  * middle stay in the title ("Fix the monday bug" keeps "monday"):
  * "today", "tomorrow"/"tmr", a weekday ("fri", "friday"), "next week";
- * "!high" / "!med" / "!low" or "!3" / "!2" / "!1".
+ * "!high" / "!med" / "!low" or "!3" / "!2" / "!1";
+ * a repeat: "daily", "weekly", "monthly", "yearly", "every day|week|month|year",
+ * or "every fri" (weekly, first due on Friday).
  */
-export function parseQuickAdd(text: string, today: string): { title: string; due: string | null; priority: number } {
+export function parseQuickAdd(text: string, today: string, { repeats = true } = {}): { title: string; due: string | null; priority: number; repeat: Repeat | null } {
   let due: string | null = null;
   let priority = 0;
+  let repeat: Repeat | null = null;
   const words = text.trim().split(/\s+/).filter(Boolean);
   while (words.length > 1) {
     const lw = words[words.length - 1].toLowerCase();
@@ -38,6 +42,28 @@ export function parseQuickAdd(text: string, today: string): { title: string; due
       words.pop();
       continue;
     }
+    if (repeats && repeat === null) {
+      const prev = words[words.length - 2]?.toLowerCase();
+      const single = REPEAT_WORDS[lw];
+      const unit = prev === "every" && words.length > 2 ? EVERY_UNITS[lw] : undefined;
+      const everyWeekday = prev === "every" && words.length > 2 && due === null ? weekdayIndex(lw) : -1;
+      if (single) {
+        repeat = single;
+        words.pop();
+        continue;
+      }
+      if (unit) {
+        repeat = unit;
+        words.splice(-2);
+        continue;
+      }
+      if (everyWeekday >= 0) {
+        repeat = "weekly";
+        due = nextWeekday(today, everyWeekday);
+        words.splice(-2);
+        continue;
+      }
+    }
     if (due === null) {
       if (lw === "today") due = today;
       else if (lw === "tomorrow" || lw === "tmr") due = addDays(today, 1);
@@ -45,11 +71,8 @@ export function parseQuickAdd(text: string, today: string): { title: string; due
         due = addDays(today, 7);
         words.pop();
       } else {
-        const wd = WEEKDAY_WORDS.findIndex((short, n) => lw === short || lw === WEEKDAY_NAMES[n]);
-        if (wd >= 0) {
-          const todayDow = new Date(`${today}T00:00:00Z`).getUTCDay();
-          due = addDays(today, (wd - todayDow + 7) % 7 || 7);
-        }
+        const wd = weekdayIndex(lw);
+        if (wd >= 0) due = nextWeekday(today, wd);
       }
       if (due !== null) {
         words.pop();
@@ -58,5 +81,20 @@ export function parseQuickAdd(text: string, today: string): { title: string; due
     }
     break;
   }
-  return { title: words.join(" "), due, priority };
+  // A repeat needs somewhere to start: today, unless a date was given.
+  if (repeat && due === null) due = today;
+  return { title: words.join(" "), due, priority, repeat };
+}
+
+const REPEAT_WORDS: Record<string, Repeat> = { daily: "daily", weekly: "weekly", monthly: "monthly", yearly: "yearly" };
+const EVERY_UNITS: Record<string, Repeat> = { day: "daily", week: "weekly", month: "monthly", year: "yearly" };
+
+function weekdayIndex(word: string): number {
+  return WEEKDAY_WORDS.findIndex((short, n) => word === short || word === WEEKDAY_NAMES[n]);
+}
+
+/** The next given weekday after today (a week ahead if it's today). */
+function nextWeekday(today: string, weekday: number): string {
+  const todayDow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return addDays(today, (weekday - todayDow + 7) % 7 || 7);
 }

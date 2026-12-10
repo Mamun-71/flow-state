@@ -11,7 +11,7 @@ export function missingTable(error: { code?: string } | null) {
 export type Ready<T> = { ready: false } | ({ ready: true } & T);
 
 /** Every to-do (personal scale), open ones first by due date. */
-export async function getTodos(): Promise<Ready<{ todos: Todo[] }>> {
+export async function getTodos(): Promise<Ready<{ todos: Todo[]; repeatReady: boolean }>> {
   const supabase = await createClient();
   const probe = await supabase.from("todos").select("id").limit(1);
   if (missingTable(probe.error)) return { ready: false };
@@ -19,7 +19,9 @@ export async function getTodos(): Promise<Ready<{ todos: Todo[] }>> {
   const todos = await readAll<Todo>((a, b) =>
     supabase.from("todos").select("*").order("created_at", { ascending: false }).range(a, b),
   );
-  return { ready: true, todos };
+  // Repeats need 009_repeats.sql; until then the option stays hidden.
+  const repeatProbe = await supabase.from("todos").select("repeat").limit(1);
+  return { ready: true, todos, repeatReady: !repeatProbe.error };
 }
 
 /** Every note, newest day first (the editor loads the body from here too). */

@@ -4,7 +4,8 @@ import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
 import { addDays, diffDays } from "@/lib/dates";
 import { monthBounds, shiftMonth } from "@/lib/money-rules";
-import type { MoneyAccount, MoneyBudget, MoneyCategory, MoneyEntry } from "@/lib/database.types";
+import type { MoneyAccount, MoneyBudget, MoneyCategory, MoneyEntry, MoneyRecurring } from "@/lib/database.types";
+import { dueDates } from "@/lib/repeat-rules";
 
 export type AccountView = MoneyAccount & { balance: number };
 export type CategoryTotal = { id: string | null; name: string; color: string | null; poisha: number; share: number; budget: number | null };
@@ -30,6 +31,8 @@ export type MoneyData =
       byCategory: CategoryTotal[];
       incomeByCategory: CategoryTotal[];
       spentToday: number;
+      /** Repeating entries, soonest first; null until 009_repeats.sql has been run. */
+      recurring: MoneyRecurring[] | null;
     };
 
 type Slim = Pick<MoneyEntry, "kind" | "amount_poisha" | "fee_poisha" | "account_id" | "to_account_id" | "day">;
@@ -39,6 +42,9 @@ export async function getMoney(month: string, today: string): Promise<MoneyData>
   const probe = await supabase.from("money_accounts").select("id").limit(1);
   if (missingTable(probe.error)) return { ready: false };
   if (probe.error) throw probe.error;
+
+  // Add any repeating entries that have come due, before reading the ledger.
+  const recurring = await catchUpRecurring(supabase, today);
 
   const { first, next } = monthBounds(month);
   const prev = monthBounds(shiftMonth(month, -1));
@@ -147,5 +153,51 @@ export async function getMoney(month: string, today: string): Promise<MoneyData>
     byCategory,
     incomeByCategory: toTotals(perIncomeCat, income),
     spentToday,
+    recurring,
   };
+}
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Adds an entry for every date a repeating entry has come due (up to today) and moves it on.
+ * Safe to run from several tabs at once: the database refuses a second entry from the same
+ * template on the same day, and next_day only moves forward from the value we read.
+ * Returns every template afterwards, or null if 009_repeats.sql hasn't been run.
+ */
+export async function catchUpRecurring(supabase: Client, today: string): Promise<MoneyRecurring[] | null> {
+  const res = await supabase.from("money_recurring").select("*").order("next_day").order("created_at");
+  if (missingTable(res.error)) return null;
+  if (res.error) throw res.error;
+  const templates = res.data;
+
+  for (const t of templates) {
+    if (t.next_day > today) continue;
+    const { days, next } = dueDates(t.next_day, t.every, t.anchor_day, today);
+    if (days.length) {
+      const { error } = await supabase.from("money_entries").upsert(
+        days.map((day) => ({
+          kind: t.kind,
+          amount_poisha: t.amount_poisha,
+          fee_poisha: t.fee_poisha,
+          account_id: t.account_id,
+          to_account_id: t.to_account_id,
+          category_id: t.category_id,
+          note: t.note,
+          day,
+          recurring_id: t.id,
+        })),
+        { onConflict: "recurring_id,day", ignoreDuplicates: true },
+      );
+      if (error) {
+        // One broken template (say, an archived account) mustn't stop the Money page loading.
+        console.error("Repeating entry", t.id, error);
+        continue;
+      }
+    }
+    const moved = await supabase.from("money_recurring").update({ next_day: next }).eq("id", t.id).eq("next_day", t.next_day);
+    if (moved.error) console.error("Repeating entry", t.id, moved.error);
+    t.next_day = next;
+  }
+  return templates.sort((a, b) => a.next_day.localeCompare(b.next_day));
 }

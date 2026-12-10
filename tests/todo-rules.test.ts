@@ -5,7 +5,7 @@ const today = "2026-12-10"; // a Thursday
 
 describe("parseQuickAdd", () => {
   it("takes a due date and priority off the end", () => {
-    expect(parseQuickAdd("Pay bills tomorrow !high", today)).toEqual({ title: "Pay bills", due: "2026-12-11", priority: 3 });
+    expect(parseQuickAdd("Pay bills tomorrow !high", today)).toEqual({ title: "Pay bills", due: "2026-12-11", priority: 3, repeat: null });
   });
 
   it("reads priority words and numbers", () => {
@@ -16,7 +16,7 @@ describe("parseQuickAdd", () => {
   it("reads today, tmr and next week", () => {
     expect(parseQuickAdd("Gym today", today).due).toBe(today);
     expect(parseQuickAdd("Gym tmr", today).due).toBe("2026-12-11");
-    expect(parseQuickAdd("Report next week", today)).toEqual({ title: "Report", due: "2026-12-17", priority: 0 });
+    expect(parseQuickAdd("Report next week", today)).toEqual({ title: "Report", due: "2026-12-17", priority: 0, repeat: null });
   });
 
   it("finds the next matching weekday", () => {
@@ -29,11 +29,32 @@ describe("parseQuickAdd", () => {
   });
 
   it("leaves words in the middle of the title alone", () => {
-    expect(parseQuickAdd("Fix the monday bug", today)).toEqual({ title: "Fix the monday bug", due: null, priority: 0 });
+    expect(parseQuickAdd("Fix the monday bug", today)).toEqual({ title: "Fix the monday bug", due: null, priority: 0, repeat: null });
   });
 
   it("never turns the whole text into a date", () => {
-    expect(parseQuickAdd("today", today)).toEqual({ title: "today", due: null, priority: 0 });
+    expect(parseQuickAdd("today", today)).toEqual({ title: "today", due: null, priority: 0, repeat: null });
+  });
+});
+
+describe("parseQuickAdd repeats", () => {
+  it("reads a repeat word and starts it today", () => {
+    expect(parseQuickAdd("Water the plants daily", today)).toEqual({ title: "Water the plants", due: today, priority: 0, repeat: "daily" });
+    expect(parseQuickAdd("Pay rent every month !high", today)).toEqual({ title: "Pay rent", due: today, priority: 3, repeat: "monthly" });
+  });
+
+  it("keeps a given date as the first due date", () => {
+    expect(parseQuickAdd("Gym tomorrow weekly", today)).toMatchObject({ title: "Gym", due: "2026-12-11", repeat: "weekly" });
+    expect(parseQuickAdd("Gym weekly tomorrow", today)).toMatchObject({ title: "Gym", due: "2026-12-11", repeat: "weekly" });
+  });
+
+  it("turns 'every fri' into weekly from the next Friday", () => {
+    expect(parseQuickAdd("Jumu'ah prep every fri", today)).toEqual({ title: "Jumu'ah prep", due: "2026-12-11", priority: 0, repeat: "weekly" });
+  });
+
+  it("leaves repeat words in the middle alone", () => {
+    expect(parseQuickAdd("Read the weekly report", today)).toMatchObject({ title: "Read the weekly report", repeat: null });
+    expect(parseQuickAdd("every day", today)).toMatchObject({ title: "every day", repeat: null });
   });
 });
 

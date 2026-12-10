@@ -8,6 +8,8 @@ export type UserRole = "user" | "super_admin";
 export type HabitKind = "prayer" | "do" | "avoid";
 export type MoneyAccountKind = "cash" | "mfs" | "bank" | "card" | "savings";
 export type MoneyEntryKind = "income" | "expense" | "transfer";
+export type Repeat = "daily" | "weekly" | "monthly" | "yearly";
+export type MoneyRepeat = "weekly" | "monthly" | "yearly";
 export type HabitStatus = "kept" | "partial" | "missed" | "rest";
 
 export type AdminUserRow = {
@@ -167,6 +169,8 @@ export type Database = {
           day: string;
           note: string | null;
           created_at: string;
+          /** Set when a repeating entry made it (009_repeats.sql). */
+          recurring_id?: string | null;
         };
         Insert: {
           id?: string;
@@ -179,8 +183,42 @@ export type Database = {
           category_id?: string | null;
           day: string;
           note?: string | null;
+          recurring_id?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["money_entries"]["Insert"]>;
+        Relationships: [];
+      };
+      money_recurring: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: MoneyEntryKind;
+          amount_poisha: number;
+          fee_poisha: number;
+          account_id: string;
+          to_account_id: string | null;
+          category_id: string | null;
+          note: string | null;
+          every: MoneyRepeat;
+          anchor_day: number;
+          next_day: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          kind: MoneyEntryKind;
+          amount_poisha: number;
+          fee_poisha?: number;
+          account_id: string;
+          to_account_id?: string | null;
+          category_id?: string | null;
+          note?: string | null;
+          every: MoneyRepeat;
+          anchor_day: number;
+          next_day: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["money_recurring"]["Insert"]>;
         Relationships: [];
       };
       money_budgets: {
@@ -200,6 +238,9 @@ export type Database = {
           completed_at: string | null;
           created_at: string;
           updated_at: string;
+          /** 009_repeats.sql; missing on older databases. */
+          repeat?: Repeat | null;
+          spawned_from?: string | null;
         };
         Insert: {
           id?: string;
@@ -209,6 +250,8 @@ export type Database = {
           priority?: number;
           due_date?: string | null;
           completed_at?: string | null;
+          repeat?: Repeat | null;
+          spawned_from?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["todos"]["Insert"]>;
         Relationships: [];
@@ -411,5 +454,6 @@ export type MoneyAccount = Database["public"]["Tables"]["money_accounts"]["Row"]
 export type MoneyCategory = Database["public"]["Tables"]["money_categories"]["Row"];
 export type MoneyEntry = Database["public"]["Tables"]["money_entries"]["Row"];
 export type MoneyBudget = Database["public"]["Tables"]["money_budgets"]["Row"];
+export type MoneyRecurring = Database["public"]["Tables"]["money_recurring"]["Row"];
 export type Todo = Database["public"]["Tables"]["todos"]["Row"];
 export type Note = Database["public"]["Tables"]["notes"]["Row"];

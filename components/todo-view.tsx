@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useOptimistic, useState, useTransition } from "react";
-import { CalendarIcon, CheckIcon, FlagIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CalendarIcon, CheckIcon, FlagIcon, PlusIcon, Repeat2Icon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { clearCompletedTodos, createTodo, deleteTodo, setTodoDone, updateTodo } from "@/actions/todos";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TodoIcon } from "@/components/icons";
 import { PRIORITIES, dueLabel, parseQuickAdd } from "@/lib/todo-rules";
 import { addDays, dayOf, diffDays, formatDate, weekStart } from "@/lib/dates";
-import type { Todo } from "@/lib/database.types";
+import type { Repeat, Todo } from "@/lib/database.types";
+import { REPEATS, repeatLabel } from "@/lib/repeat-rules";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,18 @@ function byPriority(a: Todo, b: Todo) {
   return b.priority - a.priority || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.created_at.localeCompare(b.created_at);
 }
 
-export function TodoView({ todos: serverTodos, today, initialView = "today" }: { todos: Todo[]; today: string; initialView?: View }) {
+export function TodoView({
+  todos: serverTodos,
+  today,
+  initialView = "today",
+  repeatReady = false,
+}: {
+  todos: Todo[];
+  today: string;
+  initialView?: View;
+  /** Repeats need 009_repeats.sql. */
+  repeatReady?: boolean;
+}) {
   const [todos, change] = useOptimistic(serverTodos, (list, c: Change) => {
     if (c.type === "add") return [c.todo, ...list];
     if (c.type === "remove") return list.filter((t) => t.id !== c.id);
@@ -70,6 +82,7 @@ export function TodoView({ todos: serverTodos, today, initialView = "today" }: {
       if (!res.ok) toast.error(res.error);
       else if (doneNow)
         toast.success(`Done: ${t.title}`, {
+          description: res.data?.nextDue ? `Next one due ${dueLabel(res.data.nextDue, today).text.toLowerCase()}` : undefined,
           action: { label: "Undo", onClick: () => startTransition(async () => void (await safe(setTodoDone(t.id, false)))) },
         });
     });
@@ -83,14 +96,14 @@ export function TodoView({ todos: serverTodos, today, initialView = "today" }: {
     });
   }
 
-  function add(input: { title: string; due: string | null; priority: number }) {
+  function add(input: { title: string; due: string | null; priority: number; repeat: Repeat | null }) {
     const now = new Date().toISOString();
     startTransition(async () => {
       change({
         type: "add",
-        todo: { id: `temp-${now}`, user_id: "", title: input.title, notes: null, priority: input.priority, due_date: input.due, completed_at: null, created_at: now, updated_at: now },
+        todo: { id: `temp-${now}`, user_id: "", title: input.title, notes: null, priority: input.priority, due_date: input.due, repeat: input.repeat, completed_at: null, created_at: now, updated_at: now },
       });
-      const res = await safe(createTodo({ title: input.title, priority: input.priority, dueDate: input.due }));
+      const res = await safe(createTodo({ title: input.title, priority: input.priority, dueDate: input.due, ...(input.repeat ? { repeat: input.repeat } : {}) }));
       if (!res.ok) toast.error(res.error);
     });
   }
@@ -142,7 +155,7 @@ export function TodoView({ todos: serverTodos, today, initialView = "today" }: {
         />
       </section>
 
-      <QuickAdd today={today} onAdd={add} defaultDue={view === "today" ? today : null} />
+      <QuickAdd today={today} onAdd={add} repeats={repeatReady} defaultDue={view === "today" ? today : null} />
 
       <div className="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-6">
         {/* Smart lists */}
@@ -209,7 +222,7 @@ export function TodoView({ todos: serverTodos, today, initialView = "today" }: {
         </div>
       </div>
 
-      <TodoDialog todo={editing} today={today} onClose={() => setEditing(null)} onDelete={(t) => (remove(t), setEditing(null))} />
+      <TodoDialog todo={editing} today={today} repeatReady={repeatReady} onClose={() => setEditing(null)} onDelete={(t) => (remove(t), setEditing(null))} />
     </div>
   );
 }
@@ -230,9 +243,19 @@ function Empty({ text }: { text: string }) {
   return <p className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">{text}</p>;
 }
 
-function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { title: string; due: string | null; priority: number }) => void; defaultDue: string | null }) {
+function QuickAdd({
+  today,
+  onAdd,
+  defaultDue,
+  repeats,
+}: {
+  today: string;
+  onAdd: (v: { title: string; due: string | null; priority: number; repeat: Repeat | null }) => void;
+  defaultDue: string | null;
+  repeats: boolean;
+}) {
   const [text, setText] = useState("");
-  const parsed = parseQuickAdd(text, today);
+  const parsed = parseQuickAdd(text, today, { repeats });
   const due = parsed.due ?? defaultDue;
   return (
     <form
@@ -240,7 +263,7 @@ function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { ti
       onSubmit={(e) => {
         e.preventDefault();
         if (!parsed.title.trim()) return;
-        onAdd({ title: parsed.title, due, priority: parsed.priority });
+        onAdd({ title: parsed.title, due, priority: parsed.priority, repeat: parsed.repeat });
         setText("");
       }}
     >
@@ -252,7 +275,7 @@ function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { ti
         id="todo-quick"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder='Add a to-do… try "Pay bills tomorrow !high"'
+        placeholder={repeats ? 'Add a to-do… try "Pay rent every month !high"' : 'Add a to-do… try "Pay bills tomorrow !high"'}
         autoComplete="off"
         maxLength={200}
         className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
@@ -267,6 +290,11 @@ function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { ti
           {parsed.priority > 0 && (
             <span className={cn("inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1", PRIORITIES[parsed.priority].color)}>
               <FlagIcon className="size-3.5" /> {PRIORITIES[parsed.priority].label}
+            </span>
+          )}
+          {parsed.repeat && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1">
+              <Repeat2Icon className="size-3.5" /> {REPEATS.find((r) => r.value === parsed.repeat)!.label}
             </span>
           )}
         </span>
@@ -343,11 +371,17 @@ function TodoRow({ todo, today, onToggle, onEdit, onRemove }: { todo: Todo; toda
       </button>
       <div className="min-w-0 flex-1">
         <p className={cn("truncate text-sm", done ? "text-muted-foreground line-through decoration-muted-foreground/50" : "font-medium")}>{todo.title}</p>
-        {(due || todo.notes) && (
+        {(due || todo.notes || todo.repeat) && (
           <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
             {due && !done && (
               <span className={cn("inline-flex items-center gap-1", due.tone === "overdue" && "font-medium text-destructive", due.tone === "today" && "font-medium text-primary")}>
                 <CalendarIcon className="size-3" /> {due.text}
+              </span>
+            )}
+            {todo.repeat && !done && (
+              <span className="inline-flex items-center gap-1" title={repeatLabel(todo.repeat, todo.due_date ?? today)}>
+                <Repeat2Icon className="size-3" />
+                <span className="sr-only">{repeatLabel(todo.repeat, todo.due_date ?? today)}</span>
               </span>
             )}
             {todo.notes && <span className="truncate">{todo.notes}</span>}
@@ -373,15 +407,16 @@ function TodoRow({ todo, today, onToggle, onEdit, onRemove }: { todo: Todo; toda
   );
 }
 
-function TodoDialog({ todo, today, onClose, onDelete }: { todo: Todo | null; today: string; onClose: () => void; onDelete: (t: Todo) => void }) {
+function TodoDialog({ todo, today, repeatReady, onClose, onDelete }: { todo: Todo | null; today: string; repeatReady: boolean; onClose: () => void; onDelete: (t: Todo) => void }) {
   return (
     <Dialog open={Boolean(todo)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="gap-0 p-0 sm:max-w-lg">{todo && <TodoForm key={todo.id} todo={todo} today={today} onClose={onClose} onDelete={onDelete} />}</DialogContent>
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">{todo && <TodoForm key={todo.id} todo={todo} today={today} repeatReady={repeatReady} onClose={onClose} onDelete={onDelete} />}</DialogContent>
     </Dialog>
   );
 }
 
-function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: string; onClose: () => void; onDelete: (t: Todo) => void }) {
+function TodoForm({ todo, today, repeatReady, onClose, onDelete }: { todo: Todo; today: string; repeatReady: boolean; onClose: () => void; onDelete: (t: Todo) => void }) {
+  const [repeat, setRepeat] = useState<Repeat | null>(todo.repeat ?? null);
   const [title, setTitle] = useState(todo.title);
   const [notes, setNotes] = useState(todo.notes ?? "");
   const [priority, setPriority] = useState(todo.priority);
@@ -399,7 +434,7 @@ function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: strin
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const res = await safe(updateTodo(todo.id, { title, notes, priority, dueDate: due || null }));
+          const res = await safe(updateTodo(todo.id, { title, notes, priority, dueDate: due || null, ...(repeatReady ? { repeat } : {}) }));
           if (res.ok) {
             toast.success("Saved");
             onClose();
@@ -413,7 +448,7 @@ function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: strin
         </span>
         <div>
           <DialogTitle className="text-lg font-semibold">Edit to-do</DialogTitle>
-          <DialogDescription>Priority, due date and notes.</DialogDescription>
+          <DialogDescription>{repeatReady ? "Priority, due date, repeat and notes." : "Priority, due date and notes."}</DialogDescription>
         </div>
       </div>
       <div className="grid gap-5 p-5">
@@ -456,6 +491,32 @@ function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: strin
             <DatePicker id="todo-due" size="sm" value={due} onChange={setDue} clearable placeholder="Pick a day" className="w-auto min-w-44" />
           </div>
         </div>
+        {repeatReady && (
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium">Repeat</legend>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[{ value: null, label: "Never" }, ...REPEATS].map((r) => (
+                <button
+                  key={r.label}
+                  type="button"
+                  aria-pressed={repeat === r.value}
+                  onClick={() => setRepeat(r.value)}
+                  className={cn(
+                    "flex h-10 items-center justify-center rounded-xl border px-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    repeat === r.value ? "border-primary/50 bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted/60",
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            {repeat && (
+              <p className="text-xs text-muted-foreground">
+                {repeatLabel(repeat, due || today)}. Ticking it off adds the next one.
+              </p>
+            )}
+          </fieldset>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="todo-notes">Notes</Label>
           <Textarea id="todo-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={2000} placeholder="Optional" />

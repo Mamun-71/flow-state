@@ -14,7 +14,7 @@ export default async function TodoPage({ searchParams }: PageProps<"/todo">) {
   return (
     <div className="grid gap-6">
       <PageHeader icon={<TodoIcon className="size-6.5" />} title="To-Do" description="Everyday tasks, by priority and due date." />
-      {data.ready ? <TodoView todos={data.todos} today={todayStr()} initialView={view === "done" || view === "all" ? view : undefined} /> : <ModuleSetup file="008_money_todo_notes.sql" what="To-Do" />}
+      {data.ready ? <TodoView todos={data.todos} repeatReady={data.repeatReady} today={todayStr()} initialView={view === "done" || view === "all" ? view : undefined} /> : <ModuleSetup file="008_money_todo_notes.sql" what="To-Do" />}
     </div>
   );
 }

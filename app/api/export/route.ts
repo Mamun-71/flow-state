@@ -4,29 +4,16 @@ import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
 import { dayOf, todayStr } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
+import { BACKUP_TABLES, type BackupTable } from "@/lib/backup-rules";
 
 type Row = Record<string, unknown> & { id: string };
 type PageResult = PromiseLike<{ data: Row[] | null; error: { code?: string; message: string } | null }>;
 /** Just enough of the query builder to page through any table by name. */
 type LooseDb = { from(table: string): { select(columns: string): { order(column: string): { range(from: number, to: number): PageResult } } } };
 
-/** Every table in the backup, in the order it appears in the file. Row-level security limits each to the signed-in user. */
-const TABLES = [
-  "categories",
-  "subcategories",
-  "tasks",
-  "time_sessions",
-  "habits",
-  "habit_logs",
-  "money_accounts",
-  "money_categories",
-  "money_entries",
-  "money_budgets",
-  "todos",
-  "notes",
-  "job_applications",
-] as const;
-type Table = (typeof TABLES)[number];
+/** Every table in the backup, in restore order. Row-level security limits each to the signed-in user. */
+const TABLES = BACKUP_TABLES.map((b) => b.table);
+type Table = BackupTable;
 
 const CSV_TABLES = ["tasks", "sessions", "transactions", "todos", "notes", "jobs"] as const;
 type CsvTable = (typeof CSV_TABLES)[number];

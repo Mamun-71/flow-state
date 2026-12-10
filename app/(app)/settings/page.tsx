@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DownloadIcon, KeyRoundIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { ThemePicker } from "@/components/theme-picker";
+import { RestoreBackup } from "@/components/restore-backup";
 import { ProfileForm } from "@/components/profile-form";
 import { PageHeader } from "@/components/page-header";
 import { SettingsIcon, UsersIcon } from "@/components/icons";
@@ -54,7 +55,7 @@ export default async function SettingsPage() {
         <ThemePicker />
       </Section>
 
-      <Section title="Backup" description="Everything you've saved, in every module. The full backup is one file you can keep; the spreadsheets are easier to read.">
+      <Section title="Backup" description="Download everything you've saved, in every module, or bring back items from an earlier backup.">
         <div className="grid gap-3">
           <a href="/api/export?format=json" className={cn(buttonVariants(), "h-9 w-fit")} download>
             <DownloadIcon /> Full backup (JSON)
@@ -72,6 +73,10 @@ export default async function SettingsPage() {
                 <DownloadIcon /> {label} (CSV)
               </a>
             ))}
+          </div>
+          <div className="grid gap-2 border-t pt-4">
+            <p className="text-sm font-medium">Restore</p>
+            <RestoreBackup />
           </div>
         </div>
       </Section>

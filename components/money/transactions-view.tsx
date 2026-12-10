@@ -138,7 +138,7 @@ export function TransactionsView({ data, today }: { data: Data; today: string })
         </div>
       )}
 
-      <EntryDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} entry={dialog?.entry} accounts={data.accounts} categories={data.categories} today={today} />
+      <EntryDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} entry={dialog?.entry} accounts={data.accounts} categories={data.categories} today={today} recurring={data.recurring} />
     </div>
   );
 }

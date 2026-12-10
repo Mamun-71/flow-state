@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
+import { catchUpRecurring } from "@/lib/money";
 import { addDays, dayOf, dayStart, splitByDay } from "@/lib/dates";
 import { STREAK_MIN_SECONDS } from "@/lib/streak";
 import { habitWeek, reviewWeek, type HabitWeek, type ReviewWeek } from "@/lib/review-rules";
@@ -119,6 +120,8 @@ export async function getWeeklyReview(weekParam: unknown, today: string): Promis
     // ── Money ────────────────────────────────────────────────
     (async () => {
       type Entry = { kind: string; amount_poisha: number; fee_poisha: number; category_id: string | null; note: string | null; day: string };
+      // Repeating bills and salary that came due count too.
+      await catchUpRecurring(supabase, today).catch(() => null);
       const res = await supabase.from("money_entries").select("kind, amount_poisha, fee_poisha, category_id, note, day").gte("day", prevStart).lte("day", end);
       if (missingTable(res.error)) return null;
       if (res.error) throw res.error;
