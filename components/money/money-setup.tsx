@@ -40,8 +40,8 @@ export function MoneySetup({ data }: { data: Data }) {
 
 function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-      <h2 className="font-heading font-semibold">{title}</h2>
+    <section aria-label={title} className="rounded-3xl border bg-card p-5 md:p-6">
+      <h2 className="font-heading text-lg font-semibold tracking-tight">{title}</h2>
       {sub && <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -71,7 +71,7 @@ function Accounts({ accounts }: { accounts: AccountView[] }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{a.name}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {ACCOUNT_KINDS.find((k) => k.value === a.kind)?.label} · opening {formatTaka(a.opening_poisha)}
+                  {ACCOUNT_KINDS.find((k) => k.value === a.kind)?.label}, started with {formatTaka(a.opening_poisha)}
                 </span>
               </span>
               <span className={cn("text-sm font-semibold tabular-nums", a.balance < 0 && "text-destructive")}>{formatTaka(a.balance)}</span>

@@ -9,6 +9,7 @@ import { getAdminUsers, getCurrentProfile } from "@/lib/data";
 import { formatDate, dayOf } from "@/lib/dates";
 import { formatMinutesLong } from "@/lib/time";
 import type { AdminUserRow } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -18,6 +19,9 @@ export default async function AdminUsersPage() {
 
   const users = await getAdminUsers();
   const totalHours = users.reduce((s, u) => s + u.tracked_seconds_30d, 0);
+  const active = users.filter((u) => u.tracked_seconds_30d > 0).length;
+  const admins = users.filter((u) => u.role === "super_admin").length;
+  const doneAll = users.reduce((s, u) => s + u.done_count, 0);
 
   return (
     <div className="grid gap-6">
@@ -25,20 +29,28 @@ export default async function AdminUsersPage() {
         icon={<UsersIcon className="size-6.5" />}
         eyebrow="Super admin"
         title="Users"
-        description={
-          <>
-            {users.length} {users.length === 1 ? "user" : "users"} · {formatMinutesLong(totalHours / 60)} tracked in the last 30 days.
-            Each user&apos;s tasks stay private; you see totals only.
-          </>
-        }
+        description="Each user's tasks stay private. You see their totals only."
       />
+
+      <section aria-label="Overview" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-3 p-5 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">Users</p>
+          <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">{users.length}</p>
+          <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+            {admins} super {admins === 1 ? "admin" : "admins"}
+          </p>
+        </div>
+        <Figure label="Active, 30 days" value={String(active)} />
+        <Figure label="Tracked, 30 days" value={formatMinutesLong(totalHours / 60)} border />
+        <Figure label="Tasks done" value={String(doneAll)} border />
+      </section>
 
       <AddUserForm />
 
       {/* Desktop: table */}
-      <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block">
+      <div className="hidden overflow-x-auto rounded-3xl border bg-card md:block">
         <table className="w-full text-sm">
-          <thead className="border-b text-left text-xs text-muted-foreground">
+          <thead className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">User</th>
               <th className="px-4 py-3 font-medium">Role</th>
@@ -73,9 +85,9 @@ export default async function AdminUsersPage() {
       </div>
 
       {/* Mobile: cards */}
-      <ul className="grid gap-3 md:hidden">
+      <ul className="divide-y overflow-hidden rounded-3xl border bg-card md:hidden">
         {users.map((u) => (
-          <li key={u.id} className="rounded-2xl border bg-card p-4">
+          <li key={u.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
               <UserName user={u} isYou={u.id === profile.id} />
               <RoleBadge role={u.role} />
@@ -123,6 +135,15 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Figure({ label, value, border }: { label: string; value: string; border?: boolean }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", border && "border-l")}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{value}</p>
     </div>
   );
 }

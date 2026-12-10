@@ -120,7 +120,7 @@ function EntryForm({
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="border-b bg-gradient-to-b from-primary/[0.07] to-transparent px-5 pt-5 pb-4 pr-12">
+      <div className="border-b px-5 pt-5 pb-4 pr-12">
         <DialogTitle className="text-lg font-semibold">{entry ? "Edit entry" : "Add money entry"}</DialogTitle>
         <DialogDescription>Amounts in taka.</DialogDescription>
         <div className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1" role="radiogroup" aria-label="Type">

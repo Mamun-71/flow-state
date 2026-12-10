@@ -48,17 +48,33 @@ export function TransactionsView({ data, today }: { data: Data; today: string })
   }
   const totalSpent = days.reduce((s, d) => s + d.spent, 0);
   const totalEarned = days.reduce((s, d) => s + d.earned, 0);
+  const net = totalEarned - totalSpent;
+  const filtered = kind !== "all" || Boolean(account) || Boolean(category) || Boolean(q);
 
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-3">
         <MonthSwitcher month={data.month} thisMonth={today.slice(0, 7)} base="/money/transactions" />
-        <Button onClick={() => setDialog({})} className="ml-auto h-11 gap-2 rounded-xl px-4 shadow-md shadow-primary/20" disabled={data.accounts.length === 0}>
+        <Button onClick={() => setDialog({})} className="ml-auto h-11 gap-2 rounded-xl px-4" disabled={data.accounts.length === 0}>
           <PlusIcon /> Add entry
         </Button>
       </div>
 
-      <section aria-label="Filters" className="grid gap-3 rounded-3xl border bg-card p-3 shadow-xs md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
+      {/* The month in one band: what went out, what came in */}
+      <section aria-label="Totals" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-3 p-5 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">{filtered ? "Spent, in these entries" : "Spent this month"}</p>
+          <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">{formatTaka(totalSpent)}</p>
+          <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+            Across {days.length} {days.length === 1 ? "day" : "days"} with entries
+          </p>
+        </div>
+        <Total label="Earned" value={formatTaka(totalEarned)} className="text-emerald-600 dark:text-emerald-400" />
+        <Total label="Net" value={`${net < 0 ? "−" : "+"}${formatTaka(Math.abs(net))}`} className={net < 0 ? "text-destructive" : undefined} border />
+        <Total label="Entries" value={String(shown.length)} border />
+      </section>
+
+      <section aria-label="Filters" className="grid gap-3 rounded-2xl border bg-card p-2 md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
         <div className="flex gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Type">
           {(["all", "expense", "income", "transfer"] as Kind[]).map((k) => (
             <button
@@ -99,30 +115,20 @@ export function TransactionsView({ data, today }: { data: Data; today: string })
         </label>
       </section>
 
-      <p className="flex flex-wrap gap-x-4 px-1 text-sm text-muted-foreground tabular-nums">
-        <span>{shown.length} {shown.length === 1 ? "entry" : "entries"}</span>
-        <span>
-          In <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatTaka(totalEarned)}</span>
-        </span>
-        <span>
-          Out <span className="font-semibold text-foreground">{formatTaka(totalSpent)}</span>
-        </span>
-      </p>
-
       {days.length === 0 ? (
         <p className="rounded-3xl border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">No entries match.</p>
       ) : (
         <div className="grid gap-4">
           {days.map((d) => (
-            <section key={d.day} aria-label={d.day} className="rounded-3xl border bg-card p-2 shadow-xs md:p-3">
-              <header className="flex items-baseline gap-2 px-2 pt-1 pb-2">
+            <section key={d.day} aria-label={d.day} className="overflow-hidden rounded-2xl border bg-card">
+              <header className="flex items-baseline gap-2 border-b bg-muted/30 px-4 py-2.5">
                 <h2 className="font-heading text-sm font-semibold">{formatDayLabel(d.day, today)}</h2>
                 <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                  {d.earned > 0 && <span className="text-emerald-600 dark:text-emerald-400">+{formatTaka(d.earned)} · </span>}
+                  {d.earned > 0 && <span className="mr-3 text-emerald-600 dark:text-emerald-400">+{formatTaka(d.earned)} in</span>}
                   {formatTaka(d.spent)} spent
                 </span>
               </header>
-              <ul className="grid gap-0.5">
+              <ul className="grid gap-0.5 p-1.5 md:p-2">
                 {d.entries.map((e) => (
                   <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} onOpen={(entry) => setDialog({ entry })} />
                 ))}
@@ -133,6 +139,15 @@ export function TransactionsView({ data, today }: { data: Data; today: string })
       )}
 
       <EntryDialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)} entry={dialog?.entry} accounts={data.accounts} categories={data.categories} today={today} />
+    </div>
+  );
+}
+
+function Total({ label, value, className, border }: { label: string; value: string; className?: string; border?: boolean }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", border && "border-l")}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className={cn("mt-2 text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl", className)}>{value}</p>
     </div>
   );
 }

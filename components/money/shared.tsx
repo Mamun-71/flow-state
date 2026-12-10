@@ -57,7 +57,7 @@ export function EntryRow({
     showDate ? formatDate(entry.day, "d MMM") : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <li>

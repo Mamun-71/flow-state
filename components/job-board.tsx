@@ -18,7 +18,6 @@ import {
   PlusIcon,
   SearchIcon,
   Trash2Icon,
-  TrophyIcon,
   XCircleIcon,
   XIcon,
 } from "lucide-react";
@@ -126,7 +125,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
         title="Job applications"
         description="Every application, from apply date to final result."
         actions={
-          <Button className="h-10 rounded-xl px-4 shadow-sm shadow-primary/25" onClick={() => setDialog({})} disabled={needsSetup}>
+          <Button className="h-10 rounded-xl px-4" onClick={() => setDialog({})} disabled={needsSetup}>
             <PlusIcon /> Add job
           </Button>
         }
@@ -146,19 +145,24 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
         </div>
       )}
 
-      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile index={0} icon={<JobsIcon className="size-5" />} label="Applied" value={String(summary.total)} featured>
-          {summary.total === 1 ? "application" : "applications"} in total
-        </StatTile>
-        <StatTile index={1} icon={<CircleDashedIcon className="size-4.5" />} label="In progress" value={String(summary.active)}>
-          waiting on a result
-        </StatTile>
-        <StatTile index={2} icon={<TrophyIcon className="size-4.5" />} label="Passed" value={String(summary.passed)}>
-          cleared a stage
-        </StatTile>
-        <StatTile index={3} icon={<CheckCircle2Icon className="size-4.5" />} label="Success rate" value={rate === null ? "–" : `${rate}%`}>
-          of decided results
-        </StatTile>
+      {/* The ledger: every application, and how they're going */}
+      <section aria-label="Summary" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-3 p-5 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">Applied</p>
+          <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">{summary.total}</p>
+          <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+            {summary.total === 1 ? "Application" : "Applications"} in total, {summary.failed} not cleared
+          </p>
+        </div>
+        <Figure label="In progress" value={String(summary.active)}>
+          Waiting on a result
+        </Figure>
+        <Figure label="Passed" value={String(summary.passed)} className="border-l text-status-done">
+          Cleared a stage
+        </Figure>
+        <Figure label="Success rate" value={rate === null ? "–" : `${rate}%`} className="border-l">
+          Of decided results
+        </Figure>
       </section>
 
       {summary.total > 0 && (
@@ -216,9 +220,9 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
               aria-selected={filters.status === f.value}
               onClick={() => go({ status: f.value })}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-200 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 filters.status === f.value
-                  ? "border-primary/40 bg-primary text-primary-foreground shadow-sm shadow-primary/30"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground",
               )}
             >
@@ -237,11 +241,11 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
             <p className="text-xs text-muted-foreground tabular-nums">
               {filtered ? `${data.total} ${data.total === 1 ? "match" : "matches"}` : `${data.total} ${data.total === 1 ? "job" : "jobs"}`}
               {data.pageCount > 1 &&
-                ` · showing ${(data.page - 1) * JOBS_PAGE_SIZE + 1}–${Math.min(data.page * JOBS_PAGE_SIZE, data.total)}`}
+                `, showing ${(data.page - 1) * JOBS_PAGE_SIZE + 1}–${Math.min(data.page * JOBS_PAGE_SIZE, data.total)}`}
             </p>
             <ul className="grid gap-3 md:grid-cols-2">
-              {jobs.map((job, i) => (
-                <JobCard key={job.id} job={job} index={i} onEdit={() => setDialog({ job })} onDelete={() => setDeleting(job)} />
+              {jobs.map((job) => (
+                <JobCard key={job.id} job={job} onEdit={() => setDialog({ job })} onDelete={() => setDeleting(job)} />
               ))}
             </ul>
             {data.pageCount > 1 && <Pagination page={data.page} pageCount={data.pageCount} hrefFor={(page) => hrefFor({ page })} />}
@@ -261,7 +265,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
             <AlertDialogTitle>Delete this job?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting
-                ? `${deleting.serial ? `${jobCode(deleting.serial)} · ` : ""}“${deleting.title}” at ${deleting.organization} will be removed. This can’t be undone.`
+                ? `${deleting.serial ? `${jobCode(deleting.serial)}: ` : ""}“${deleting.title}” at ${deleting.organization} will be removed. This can’t be undone.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -325,37 +329,12 @@ function Pagination({ page, pageCount, hrefFor }: { page: number; pageCount: num
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  featured,
-  index,
-  children,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  featured?: boolean;
-  index: number;
-  children: React.ReactNode;
-}) {
+function Figure({ label, value, className, children }: { label: string; value: string; className?: string; children: React.ReactNode }) {
   return (
-    <div
-      style={{ "--i": index } as React.CSSProperties}
-      className={cn(
-        "enter lift relative overflow-hidden rounded-2xl border bg-card p-4 shadow-xs",
-        featured && "sheen border-primary/25 bg-gradient-to-br from-primary/[0.09] via-card to-card",
-      )}
-    >
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className={cn("flex size-7 items-center justify-center rounded-lg", featured ? "bg-primary/12 text-primary" : "bg-muted text-foreground/70")}>
-          {icon}
-        </span>
-        {label}
-      </div>
-      <p className="mt-2.5 text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">{value}</p>
-      <p className="mt-1 truncate text-xs text-muted-foreground">{children}</p>
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", className)}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -365,10 +344,9 @@ function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?
   return (
     <section
       aria-label="Upcoming exams"
-      style={{ "--i": 4 } as React.CSSProperties}
-      className={cn("enter relative overflow-hidden rounded-3xl border bg-card p-4 shadow-xs md:p-5", className)}
+      className={cn("rounded-3xl border bg-card p-5 md:p-6", className)}
     >
-      <div className="flex items-center gap-2 text-sm font-medium">
+      <div className="flex items-center gap-2 font-heading text-base font-semibold">
         <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
           <GraduationCapIcon className="size-4" />
         </span>
@@ -384,26 +362,28 @@ function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?
           {exams.map((j) => {
             const tone = URGENCY_CLASS[urgencyOf(j.daysLeft)];
             return (
-              <li key={j.id} className="flex items-center gap-3 rounded-2xl border bg-background/50 p-3 dark:bg-input/10">
+              <li key={j.id} className="flex items-center gap-3 rounded-2xl border p-3">
                 <div className={cn("flex w-14 shrink-0 flex-col items-center rounded-xl py-1.5", tone.chip)}>
                   {j.daysLeft === 0 ? (
                     <span className="text-sm font-bold">Today</span>
                   ) : (
                     <>
                       <span className="text-xl leading-none font-bold tabular-nums">{j.daysLeft}</span>
-                      <span className="mt-0.5 text-[10px] font-medium uppercase">{j.daysLeft === 1 ? "day" : "days"}</span>
+                      <span className="mt-0.5 text-[11px]">{j.daysLeft === 1 ? "day" : "days"}</span>
                     </>
                   )}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold" title={j.title}>
-                    {STATUS_LABEL[j.status]} · {j.organization}
+                    {j.organization}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {j.serial ? <span className="font-mono">{jobCode(j.serial)} · </span> : null}
+                    {j.serial ? <span className="mr-1.5 font-mono">{jobCode(j.serial)}</span> : null}
                     {j.post_name}
                   </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">{formatDate(j.exam_date!, "EEE, d MMM yyyy")}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {STATUS_LABEL[j.status]} on {formatDate(j.exam_date!, "EEE, d MMM yyyy")}
+                  </p>
                 </div>
               </li>
             );
@@ -422,8 +402,8 @@ function Pipeline({ byStatus, total }: { byStatus: Record<JobStatus, number>; to
   ].map((r) => ({ ...r, count: byStatus[r.key] }));
 
   return (
-    <section aria-label="Pipeline" style={{ "--i": 5 } as React.CSSProperties} className="enter rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-      <div className="flex items-center gap-2 text-sm font-medium">
+    <section aria-label="Pipeline" className="rounded-3xl border bg-card p-5 md:p-6">
+      <div className="flex items-center gap-2 font-heading text-base font-semibold">
         <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-foreground/75">
           <JobsIcon className="size-4" />
         </span>
@@ -447,14 +427,13 @@ function Pipeline({ byStatus, total }: { byStatus: Record<JobStatus, number>; to
   );
 }
 
-function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index: number; onEdit: () => void; onDelete: () => void }) {
+function JobCard({ job, onEdit, onDelete }: { job: JobApplication; onEdit: () => void; onDelete: () => void }) {
   const days = diffDays(todayStr(), job.apply_date);
   const ago = days === 0 ? "today" : days === 1 ? "yesterday" : days > 0 ? `${days} days ago` : `in ${-days} days`;
 
   return (
     <li
-      style={{ "--i": index } as React.CSSProperties}
-      className="enter lift group relative flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs hover:border-primary/30"
+      className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20"
     >
       <span
         className={cn(
@@ -464,8 +443,8 @@ function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index:
         aria-hidden="true"
       />
       <div className="flex items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 text-base font-semibold text-primary uppercase ring-1 ring-primary/15">
-          {job.organization.trim().charAt(0) || "?"}
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-heading text-lg font-semibold text-primary">
+          {job.organization.trim().charAt(0).toUpperCase() || "?"}
         </span>
         <div className="min-w-0 flex-1">
           {job.serial > 0 && (
@@ -518,7 +497,7 @@ function JobCard({ job, index, onEdit, onDelete }: { job: JobApplication; index:
       <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs">
         <span className="inline-flex items-center gap-1.5 text-muted-foreground" title={formatDate(job.apply_date, "EEEE, d MMMM yyyy")}>
           <CalendarDaysIcon className="size-3.5" aria-hidden="true" />
-          Applied {formatDate(job.apply_date, "d MMM yyyy")} · {ago}
+          Applied {formatDate(job.apply_date, "d MMM yyyy")}, {ago}
         </span>
         <span className="ml-auto flex items-center gap-1.5">
           {job.grade !== null && (
@@ -613,7 +592,7 @@ function StageTrack({ status, result }: { status: JobStatus; result: JobResult |
 
 function EmptyState({ hasJobs, onAdd, disabled }: { hasJobs: boolean; onAdd: () => void; disabled: boolean }) {
   return (
-    <div className="enter flex flex-col items-center rounded-3xl border border-dashed bg-card/50 px-6 py-14 text-center">
+    <div className="flex flex-col items-center rounded-3xl border border-dashed px-6 py-14 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <JobsIcon className="size-7" />
       </span>
@@ -672,7 +651,7 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
 
   return (
     <form onSubmit={submit} noValidate>
-      <div className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pt-5 pb-4 pr-12">
+      <div className="flex items-start gap-3 border-b px-5 pt-5 pb-4 pr-12">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
           {isEdit ? <PencilIcon className="size-4.5" /> : <JobsIcon className="size-5.5" />}
         </span>

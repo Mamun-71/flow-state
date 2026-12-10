@@ -23,15 +23,15 @@ export default async function SettingsPage() {
   const profile = await getCurrentProfile();
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6">
+    <div className="mx-auto grid max-w-3xl gap-6">
       <PageHeader icon={<SettingsIcon className="size-6.5" />} title="Settings" description="Profile, appearance, backup and account." />
 
       {profile?.role === "super_admin" && (
         <Link
           href="/admin/users"
-          className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[0.08] to-card p-4 outline-none transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex items-center gap-3 rounded-2xl border bg-card p-4 outline-none transition-colors hover:border-foreground/20 hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary/12 text-primary">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <UsersIcon className="size-5.5" />
           </span>
           <span className="flex-1">
@@ -42,6 +42,7 @@ export default async function SettingsPage() {
         </Link>
       )}
 
+      <div className="divide-y overflow-hidden rounded-3xl border bg-card">
       <Section title="Profile">
         <ProfileForm displayName={profile?.display_name ?? ""} />
         <Link href="/reset-password" className={cn(buttonVariants({ variant: "outline" }), "mt-4 h-9")}>
@@ -104,16 +105,19 @@ export default async function SettingsPage() {
           </Button>
         </form>
       </Section>
+      </div>
     </div>
   );
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border bg-card p-4 md:p-5">
-      <h2 className="font-medium">{title}</h2>
-      {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-      <div className="mt-4">{children}</div>
+    <section aria-label={title} className="grid gap-4 p-5 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:p-6">
+      <div>
+        <h2 className="font-heading text-lg font-semibold tracking-tight">{title}</h2>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

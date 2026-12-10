@@ -128,7 +128,7 @@ function Figure({ label, value, tone, hint }: { label: string; value: string; to
 
 function Card({ title, sub, action, children }: { title: string; sub?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-3xl border bg-card p-4 shadow-xs md:p-5">
+    <section aria-label={title} className="rounded-3xl border bg-card p-4 md:p-5">
       <div className="mb-4 flex items-baseline gap-2">
         <h2 className="font-heading font-semibold">{title}</h2>
         {sub && <span className="text-xs text-muted-foreground tabular-nums">{sub}</span>}
@@ -249,7 +249,7 @@ function MoneyCalendar({
             <h3 className="text-sm font-semibold">{formatDate(selected, "EEEE, d MMMM")}</h3>
             <span className="ml-auto text-xs tabular-nums">
               {sel?.income ? <span className="text-emerald-600 dark:text-emerald-400">+{formatTaka(sel.income)}</span> : null}
-              {sel?.income && sel?.poisha ? <span className="text-muted-foreground"> · </span> : null}
+              {sel?.income && sel?.poisha ? <span className="mx-1.5" aria-hidden="true" /> : null}
               {sel?.poisha ? <span className="text-rose-600 dark:text-rose-400">−{formatTaka(sel.poisha)}</span> : null}
             </span>
           </header>
@@ -270,11 +270,11 @@ function MoneyCalendar({
 
 function Welcome() {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[0.12] via-card to-card p-8 text-center shadow-sm">
-      <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+    <div className="rounded-3xl border bg-card p-8 text-center md:p-10">
+      <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <MoneyIcon className="size-8" />
       </span>
-      <h2 className="font-heading text-xl font-semibold">Track every taka in seconds</h2>
+      <h2 className="font-heading text-2xl font-semibold tracking-tight">Track every taka in seconds</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
         Start with Cash, bKash, Nagad and Bank accounts plus common categories like Food, Transport and Bills. You can rename or add
         more any time.

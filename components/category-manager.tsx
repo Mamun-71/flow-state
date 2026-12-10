@@ -34,7 +34,7 @@ export function CategoryManager({ categories, usage }: { categories: CategoryWit
           <p className="mt-1 text-sm text-muted-foreground">Try Study, Work, Health or Side project.</p>
         </div>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="divide-y overflow-hidden rounded-3xl border bg-card">
           {categories.map((c) => (
             <CategoryItem key={c.id} category={c} usage={usage} />
           ))}
@@ -150,7 +150,7 @@ function CategoryItem({ category, usage }: { category: CategoryWithSubs; usage: 
   };
 
   return (
-    <li className="rounded-2xl border bg-card p-3 md:p-4">
+    <li className="p-4 md:px-5">
       <div className="flex items-center gap-2">
         <ColorPicker value={color} onChange={(hex) => save({ color: hex })} label={`Color for ${category.name}`} />
         {editing ? (
@@ -182,7 +182,7 @@ function CategoryItem({ category, usage }: { category: CategoryWithSubs; usage: 
         ) : (
           <>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{category.name}</p>
+              <p className="truncate font-heading font-semibold">{category.name}</p>
               <p className="text-xs text-muted-foreground">{count ? `Used by ${usedBy(count)}` : "Not used yet"}</p>
             </div>
             <Button size="icon" variant="ghost" className="size-9" onClick={() => setEditing(true)} aria-label={`Rename ${category.name}`}>
