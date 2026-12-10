@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, dayStart, formatDate, periodRange, splitByDay, todayStr, weekStart, type Period } from "@/lib/dates";
+import { readAll } from "@/lib/data";
+import { TZ, addDays, dayStart, formatDate, periodRange, splitByDay, todayStr, weekStart, type Period } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
 
 export type ChartBucket = { key: string; label: string; trackedHours: number; plannedHours: number };
@@ -40,7 +41,31 @@ export type Stats = {
   buckets: ChartBucket[];
   breakdown: BreakdownRow[];
   estimation: EstimationRow[];
+  /** Every day of the period with the seconds studied (for the consistency heatmap). */
+  days: { day: string; seconds: number }[];
+  activeDays: number;
+  /** Days in a row with study, ending today (or yesterday, if today has none yet). */
+  currentStreak: number;
+  longestStreak: number;
+  best: { day: string; seconds: number } | null;
+  /** Seconds studied in each hour of the day (0–23, local time). */
+  hours: number[];
+  /** Average seconds per weekday, Friday first. */
+  weekdays: { label: string; seconds: number }[];
+  focus: FocusStats;
 };
+
+export type FocusStats = {
+  /** Finished sessions started in the period. */
+  count: number;
+  averageSeconds: number;
+  longestSeconds: number;
+  /** How many sessions fell in each length band. */
+  bands: { label: string; count: number }[];
+};
+
+/** A day counts as a study day from 15 minutes. */
+const STUDY_DAY_SECONDS = 15 * 60;
 
 type SessionRow = {
   started_at: string;
@@ -54,13 +79,19 @@ export async function getStats(period: Period): Promise<Stats> {
   const range = periodRange(period, today);
   const prevStart = dayStart(addDays(range.startDate, -period));
 
-  const [sessionsRes, categoriesRes, plannedRes, completedRes] = await Promise.all([
+  const [sessions, categoriesRes, plannedRes, completedRes] = await Promise.all([
     // Sessions overlapping [previous period start, end); a running session counts up to now.
-    supabase
-      .from("time_sessions")
-      .select("started_at, ended_at, task:tasks(id, category_id, subcategory_id)")
-      .lt("started_at", range.end.toISOString())
-      .or(`ended_at.is.null,ended_at.gt.${prevStart.toISOString()}`),
+    // Read in pages: a long period can have more than the 1000 rows one request returns.
+    readAll<SessionRow>((from, to) =>
+      supabase
+        .from("time_sessions")
+        .select("started_at, ended_at, task:tasks(id, category_id, subcategory_id)")
+        .lt("started_at", range.end.toISOString())
+        .or(`ended_at.is.null,ended_at.gt.${prevStart.toISOString()}`)
+        .order("started_at")
+        .range(from, to)
+        .overrideTypes<SessionRow[], { merge: false }>(),
+    ),
     supabase.from("categories").select("id, name, color, subcategories(id, name)"),
     supabase
       .from("tasks")
@@ -74,9 +105,8 @@ export async function getStats(period: Period): Promise<Stats> {
       .gte("completed_at", range.start.toISOString())
       .lt("completed_at", range.end.toISOString()),
   ]);
-  for (const r of [sessionsRes, categoriesRes, plannedRes, completedRes]) if (r.error) throw r.error;
+  for (const r of [categoriesRes, plannedRes, completedRes]) if (r.error) throw r.error;
 
-  const sessions = (sessionsRes.data ?? []) as unknown as SessionRow[];
   const categories = categoriesRes.data ?? [];
   const now = new Date();
 
@@ -180,7 +210,78 @@ export async function getStats(period: Period): Promise<Stats> {
     })
     .sort((a, b) => Math.abs(b.ratio - 1) - Math.abs(a.ratio - 1));
 
+  // ── Consistency: every day, streaks, best day ────────────
+  const days: { day: string; seconds: number }[] = [];
+  for (let day = range.startDate; day <= range.endDate; day = addDays(day, 1)) {
+    days.push({ day, seconds: Math.round(perDay.get(day) ?? 0) });
+  }
+  const studied = (s: number) => s >= STUDY_DAY_SECONDS;
+  let longestStreak = 0;
+  let run = 0;
+  for (const d of days) {
+    run = studied(d.seconds) ? run + 1 : 0;
+    longestStreak = Math.max(longestStreak, run);
+  }
+  // Today still counts as "in progress": the streak can end yesterday.
+  let currentStreak = 0;
+  let i = days.length - 1;
+  if (i >= 0 && !studied(days[i].seconds)) i -= 1;
+  for (; i >= 0 && studied(days[i].seconds); i -= 1) currentStreak += 1;
+  const best = days.reduce<{ day: string; seconds: number } | null>((b, d) => (d.seconds > (b?.seconds ?? 0) ? d : b), null);
+
+  // ── Rhythm: hour of day and weekday ───────────────────────
+  const hours = Array.from({ length: 24 }, () => 0);
+  const hourOf = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" });
+  for (const s of sessions) {
+    let from = Math.max(Date.parse(s.started_at), range.start.getTime());
+    const to = Math.min(s.ended_at ? Date.parse(s.ended_at) : now.getTime(), range.end.getTime());
+    // Walk the session hour by hour (the app's time zone has whole-hour offsets).
+    while (from < to) {
+      const next = Math.min(to, (Math.floor(from / 3_600_000) + 1) * 3_600_000);
+      hours[Number(hourOf.format(from))] += (next - from) / 1000;
+      from = next;
+    }
+  }
+  const WEEKDAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
+  const weekdayTotals = WEEKDAYS.map(() => ({ seconds: 0, n: 0 }));
+  for (const d of days) {
+    const index = (new Date(`${d.day}T00:00:00Z`).getUTCDay() + 2) % 7; // Friday = 0
+    weekdayTotals[index].seconds += d.seconds;
+    weekdayTotals[index].n += 1;
+  }
+  const weekdays = WEEKDAYS.map((label, k) => ({ label, seconds: weekdayTotals[k].n ? weekdayTotals[k].seconds / weekdayTotals[k].n : 0 }));
+
+  // ── Focus: how long each sitting lasts ────────────────────
+  const lengths = sessions
+    .filter((s) => s.ended_at && Date.parse(s.started_at) >= range.start.getTime())
+    .map((s) => sessionSeconds(s.started_at, s.ended_at))
+    .filter((sec) => sec >= 60); // a tap-and-stop is not a sitting
+  const BANDS = [
+    { label: "Under 15m", max: 15 * 60 },
+    { label: "15–30m", max: 30 * 60 },
+    { label: "30–60m", max: 60 * 60 },
+    { label: "1–2h", max: 2 * 3600 },
+    { label: "2h+", max: Infinity },
+  ];
+  const focus: FocusStats = {
+    count: lengths.length,
+    averageSeconds: lengths.length ? lengths.reduce((a, b) => a + b, 0) / lengths.length : 0,
+    longestSeconds: lengths.length ? Math.max(...lengths) : 0,
+    bands: BANDS.map((b, k) => ({
+      label: b.label,
+      count: lengths.filter((sec) => sec < b.max && (k === 0 || sec >= BANDS[k - 1].max)).length,
+    })),
+  };
+
   return {
+    days,
+    activeDays: days.filter((d) => studied(d.seconds)).length,
+    currentStreak,
+    longestStreak,
+    best,
+    hours: hours.map(Math.round),
+    weekdays,
+    focus,
     period,
     startDate: range.startDate,
     endDate: range.endDate,

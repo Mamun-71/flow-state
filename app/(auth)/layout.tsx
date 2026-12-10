@@ -1,36 +1,41 @@
-import { Logo } from "@/components/logo";
-import { ActualIcon, CalendarIcon, StatsIcon } from "@/components/icons";
+import { Logo, LogoMark } from "@/components/logo";
+import { HabitsIcon, MoneyIcon, NotesIcon, StudyIcon } from "@/components/icons";
 
-const POINTS = [
-  { icon: ActualIcon, title: "Plan, then press play", text: "Estimate each task and track the real time with one tap." },
-  { icon: CalendarIcon, title: "See every day at a glance", text: "A calendar of the hours you actually worked." },
-  { icon: StatsIcon, title: "Learn your rhythm", text: "Trends, categories, and how good your estimates are." },
+const MODULES = [
+  { icon: StudyIcon, title: "Study", text: "Plan tasks, press play, see the hours you really put in." },
+  { icon: MoneyIcon, title: "Money", text: "What came in and went out, day by day." },
+  { icon: HabitsIcon, title: "Habits", text: "Prayers, water, workouts: a quick check-in each day." },
+  { icon: NotesIcon, title: "Notes and to-dos", text: "A page for each day's thoughts and errands." },
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand panel (desktop) */}
-      <section className="relative hidden overflow-hidden bg-[oklch(0.24_0.08_277)] p-12 text-white lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -top-40 -left-32 size-[34rem] rounded-full bg-[oklch(0.55_0.2_277)] opacity-50 blur-3xl" />
-        <div className="pointer-events-none absolute -right-24 bottom-0 size-[26rem] rounded-full bg-[oklch(0.6_0.18_320)] opacity-35 blur-3xl" />
-        <svg className="pointer-events-none absolute inset-x-0 bottom-24 w-full opacity-25" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 80 C100 20 200 20 300 70 S500 120 600 50" fill="none" stroke="white" strokeWidth="2" />
-          <path d="M0 100 C120 50 220 60 320 90 S520 110 600 80" fill="none" stroke="white" strokeWidth="1.2" />
-        </svg>
-        <Logo className="relative text-lg [&_rect]:fill-white [&_path]:stroke-[oklch(0.3_0.1_277)] [&_circle]:fill-[oklch(0.3_0.1_277)]" />
-        <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl leading-tight font-semibold tracking-tight">Calm focus, measured honestly.</h2>
-          <p className="mt-3 text-white/70">Your private space to plan the day, track focused time, and see where the hours go.</p>
-          <ul className="mt-10 grid gap-5">
-            {POINTS.map(({ icon: Icon, title, text }) => (
+      {/* The cover of the daybook: ink-blue, faint ruled lines, one ribbon marking today. */}
+      <section className="relative hidden overflow-hidden bg-[#1d2b4c] p-12 text-[#f3efe3] lg:flex lg:flex-col">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 2.2rem, #f3efe3 2.2rem calc(2.2rem + 1px))" }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute top-0 right-[14%] h-[72%] w-14 bg-[#f2a93b] shadow-[0_10px_30px_-8px_rgb(0_0_0/0.5)]"
+          style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.6rem), 0 100%)" }}
+          aria-hidden="true"
+        />
+        <Logo className="relative text-lg" />
+        <div className="relative mt-auto max-w-lg">
+          <h2 className="font-heading text-[2.75rem] leading-[1.05] font-semibold tracking-[-0.03em]">One page for every day.</h2>
+          <p className="mt-4 max-w-sm text-[#f3efe3]/70">Your study hours, money, habits and notes, kept together and only for you.</p>
+          <ul className="mt-10 grid gap-4">
+            {MODULES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-3.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f3efe3]/8 ring-1 ring-[#f3efe3]/12">
                   <Icon className="size-5" />
                 </span>
                 <span>
                   <span className="block font-medium">{title}</span>
-                  <span className="block text-sm text-white/65">{text}</span>
+                  <span className="block text-sm text-[#f3efe3]/60">{text}</span>
                 </span>
               </li>
             ))}
@@ -40,9 +45,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Form */}
       <section className="flex flex-col items-center justify-center px-4 py-12">
-        <Logo className="mb-8 text-lg lg:hidden" />
-        <div className="w-full max-w-sm rounded-3xl border bg-card/90 p-6 shadow-xl shadow-primary/5 backdrop-blur sm:p-8">{children}</div>
-        <p className="mt-6 text-xs text-muted-foreground">Private workspace · accounts are created by the admin</p>
+        <LogoMark className="mb-3 size-12 lg:hidden" />
+        <Logo withText className="mb-8 text-lg lg:hidden [&>svg]:hidden" />
+        <div className="w-full max-w-sm rounded-3xl border bg-card p-6 shadow-xl shadow-black/5 sm:p-8">{children}</div>
+        <p className="mt-6 text-xs text-muted-foreground">Private workspace. Accounts are created by the admin.</p>
       </section>
     </main>
   );

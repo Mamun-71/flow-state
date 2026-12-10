@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { addDays, formatDate, todayStr } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
-/** Weeks start on Friday everywhere in FlowState (0 = Sunday … 5 = Friday). */
+/** Weeks start on Friday everywhere in DaybookLife (0 = Sunday … 5 = Friday). */
 export const WEEK_STARTS_ON = 5;
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -32,11 +32,16 @@ export function DatePicker({
   size = "default",
   align = "start",
   clearable = false,
+  min,
+  max,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
 }: {
   /** Show a Clear button (the value becomes ""). */
   clearable?: boolean;
+  /** Earliest and latest days that can be picked ("yyyy-MM-dd"). */
+  min?: string;
+  max?: string;
   id?: string;
   value: string;
   onChange: (value: string) => void;
@@ -63,7 +68,7 @@ export function DatePicker({
         { label: "Yesterday", value: addDays(today, -1) },
         { label: "Today", value: today },
         { label: "Tomorrow", value: addDays(today, 1) },
-      ]
+      ].filter((q) => (!min || q.value >= min) && (!max || q.value <= max))
     : [];
 
   return (
@@ -119,11 +124,13 @@ export function DatePicker({
           onMonthChange={setMonth}
           weekStartsOn={WEEK_STARTS_ON}
           captionLayout="dropdown"
-          startMonth={new Date(2015, 0)}
-          endMonth={new Date(new Date().getFullYear() + 5, 11)}
+          startMonth={min ? toDate(min) : new Date(2015, 0)}
+          endMonth={max ? toDate(max) : new Date(new Date().getFullYear() + 5, 11)}
+          disabled={[...(min ? [{ before: toDate(min) }] : []), ...(max ? [{ after: toDate(max) }] : [])]}
           className="p-3"
           autoFocus
         />
+        {(quick.length > 0 || (clearable && value)) && (
         <div className="flex items-center gap-1.5 border-t bg-muted/40 px-3 py-2.5">
           {quick.map((q) => (
             <button
@@ -148,6 +155,7 @@ export function DatePicker({
             </button>
           )}
         </div>
+        )}
       </PopoverContent>
     </Popover>
   );

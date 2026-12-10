@@ -138,7 +138,7 @@ function Card({ title, sub, action, children }: { title: string; sub?: string; a
   return (
     <section aria-label={title} className="rounded-3xl border bg-card p-4 shadow-xs md:p-5">
       <div className="mb-4 flex items-baseline gap-2">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="font-heading font-semibold">{title}</h2>
         {sub && <span className="text-xs text-muted-foreground tabular-nums">{sub}</span>}
         {action && <span className="ml-auto">{action}</span>}
       </div>
@@ -282,7 +282,7 @@ function Welcome() {
       <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
         <MoneyIcon className="size-8" />
       </span>
-      <h2 className="text-xl font-semibold">Track every taka in seconds</h2>
+      <h2 className="font-heading text-xl font-semibold">Track every taka in seconds</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
         Start with Cash, bKash, Nagad and Bank accounts plus common categories like Food, Transport and Bills. You can rename or add
         more any time.

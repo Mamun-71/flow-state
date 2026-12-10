@@ -21,6 +21,8 @@ export type NowTask = {
   trackedSeconds: number;
   /** Finished sessions today. */
   todaySeconds: number;
+  /** When it was last worked on (ms; 0 = never). Newest first. */
+  lastWorked: number;
 };
 
 /**
@@ -104,9 +106,12 @@ function Running() {
   );
 }
 
+const MAX_PAUSED = 3;
+
 function Resume({ tasks }: { tasks: NowTask[] }) {
   const { play } = useTimerActions();
-  const shown = tasks.slice(0, 3);
+  // At most 3 paused tasks: the ones worked on most recently.
+  const shown = tasks.slice(0, MAX_PAUSED);
 
   return (
     <>
@@ -115,7 +120,11 @@ function Resume({ tasks }: { tasks: NowTask[] }) {
           <ActualIcon className="size-4" />
         </span>
         In progress
-        {tasks.length > 0 && <span className="ml-auto text-xs font-normal text-muted-foreground">{tasks.length} paused</span>}
+        {tasks.length > 0 && (
+          <span className="ml-auto text-xs font-normal text-muted-foreground">
+            {tasks.length > MAX_PAUSED ? `${MAX_PAUSED} of ${tasks.length} paused` : `${tasks.length} paused`}
+          </span>
+        )}
       </div>
 
       {shown.length === 0 ? (

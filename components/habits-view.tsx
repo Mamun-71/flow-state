@@ -76,7 +76,7 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
       <section aria-label="Daily review" className="grid gap-4 rounded-3xl border bg-card p-4 shadow-xs md:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold tracking-tight">Review {day === today ? "today" : formatDayLabel(day, today).toLowerCase()}</h2>
+            <h2 className="font-heading text-lg font-semibold tracking-tight">Review {day === today ? "today" : formatDayLabel(day, today).toLowerCase()}</h2>
             <p className="text-sm text-muted-foreground">
               {scheduled.length ? `${kept} of ${scheduled.length} kept` : "Nothing scheduled"} · {formatDate(day, "EEEE, d MMMM")}
             </p>
@@ -116,7 +116,7 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
       {/* Progress */}
       <section aria-label="Progress" className="grid gap-4">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">Progress</h2>
+          <h2 className="font-heading text-lg font-semibold tracking-tight">Progress</h2>
           <Button className="ml-auto h-10 gap-2 rounded-xl px-4" onClick={() => setDialog({})}>
             <PlusIcon /> Add habit
           </Button>

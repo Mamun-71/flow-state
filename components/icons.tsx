@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
 /**
- * FlowState's own duotone icons: a soft tinted fill under a crisp outline.
+ * DaybookLife's own duotone icons: a soft tinted fill under a crisp outline.
  * They inherit `currentColor`, so they follow text color and the active state.
  */
 type IconProps = SVGProps<SVGSVGElement>;

@@ -44,8 +44,6 @@ type Props = CardActions & {
   selected?: boolean;
   onSelect?: (id: string) => void;
   showDate?: string; // shows the planned date (for carried-over tasks)
-  dragging?: boolean;
-  overlay?: boolean;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "onSelect">;
 
 export const TaskCard = forwardRef<HTMLDivElement, Props>(function TaskCard(
@@ -54,8 +52,6 @@ export const TaskCard = forwardRef<HTMLDivElement, Props>(function TaskCard(
     selected,
     onSelect,
     showDate,
-    dragging,
-    overlay,
     onStart,
     onStop,
     onDone,
@@ -94,13 +90,11 @@ export const TaskCard = forwardRef<HTMLDivElement, Props>(function TaskCard(
         }
       }}
       className={cn(
-        "group/card relative cursor-pointer overflow-hidden rounded-2xl border bg-card py-3.5 pr-3 pl-4 text-card-foreground shadow-xs transition-[box-shadow,opacity,border-color,transform] outline-none select-none",
+        "group/card relative cursor-pointer overflow-hidden rounded-2xl border bg-card py-3.5 pr-3 pl-4 text-card-foreground shadow-xs transition-[box-shadow,opacity,border-color,transform] outline-none",
         "hover:-translate-y-px hover:border-foreground/15 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
         selected && "border-ring/60",
         running && "border-status-progress/40 bg-gradient-to-br from-status-progress/[0.07] to-card shadow-md ring-1 ring-status-progress/20",
         done && "opacity-70 hover:opacity-95",
-        dragging && "opacity-40",
-        overlay && "cursor-grabbing shadow-xl ring-1 ring-foreground/10",
         className,
       )}
       {...rest}

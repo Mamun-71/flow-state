@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     return new NextResponse(body, {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="flowstate-backup-${stamp}.json"`,
+        "Content-Disposition": `attachment; filename="daybooklife-backup-${stamp}.json"`,
         "Cache-Control": "no-store",
       },
     });
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse("﻿" + csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="flowstate-${table}-${stamp}.csv"`,
+      "Content-Disposition": `attachment; filename="daybooklife-${table}-${stamp}.csv"`,
       "Cache-Control": "no-store",
     },
   });

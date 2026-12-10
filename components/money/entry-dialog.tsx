@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { deleteEntry, saveEntry } from "@/actions/money";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -224,10 +225,10 @@ function EntryForm({
           </fieldset>
         )}
 
-        <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-3">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
           <div className="grid gap-1.5">
             <Label htmlFor="entry-day">Date</Label>
-            <Input id="entry-day" type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} className="h-10" />
+            <DatePicker id="entry-day" value={day} max={today} onChange={(d) => d && setDay(d)} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="entry-note">Note</Label>

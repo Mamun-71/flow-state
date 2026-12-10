@@ -116,7 +116,7 @@ export function TransactionsView({ data, today }: { data: Data; today: string })
           {days.map((d) => (
             <section key={d.day} aria-label={d.day} className="rounded-3xl border bg-card p-2 shadow-xs md:p-3">
               <header className="flex items-baseline gap-2 px-2 pt-1 pb-2">
-                <h2 className="text-sm font-semibold">{formatDayLabel(d.day, today)}</h2>
+                <h2 className="font-heading text-sm font-semibold">{formatDayLabel(d.day, today)}</h2>
                 <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                   {d.earned > 0 && <span className="text-emerald-600 dark:text-emerald-400">+{formatTaka(d.earned)} · </span>}
                   {formatTaka(d.spent)} spent

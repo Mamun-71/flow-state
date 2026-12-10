@@ -106,7 +106,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-16 items-center", collapsed ? "justify-center px-2" : "px-5")}>
-        <Link href="/" onClick={onNavigate} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label="FlowState home">
+        <Link href="/" onClick={onNavigate} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label="DaybookLife home">
           <Logo withText={!collapsed} />
         </Link>
       </div>

@@ -48,7 +48,7 @@ export function DayHeader({ date, today, trackedSeconds }: Props) {
             {isToday ? `${greeting(Number(formatInTimeZone(now, TZ, "H")))} · ` : ""}
             {formatDate(date, "EEEE, d MMMM yyyy")}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{formatDayLabel(date, today)}</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-[-0.025em] md:text-3xl">{formatDayLabel(date, today)}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <Link
               href={hrefFor(addDays(date, -1))}

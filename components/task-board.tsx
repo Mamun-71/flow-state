@@ -1,21 +1,6 @@
 "use client";
 
 import { startTransition, useEffect, useEffectEvent, useMemo, useOptimistic, useRef, useState } from "react";
-import {
-  DndContext,
-  DragOverlay,
-  MouseSensor,
-  TouchSensor,
-  closestCorners,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragOverEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { LayoutGroup, motion } from "motion/react";
 import { ChevronDownIcon, CalendarArrowDownIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +19,7 @@ import { dayOf, secondsToday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type Column = "todo" | "in_progress" | "done";
-type DragColumn = Exclude<Column, "done">;
+type MovableColumn = Exclude<Column, "done">;
 
 const COLUMNS: { id: Column; title: string; dot: string }[] = [
   { id: "todo", title: "To Do", dot: "bg-status-todo" },
@@ -45,7 +30,7 @@ const COLUMNS: { id: Column; title: string; dot: string }[] = [
 type Change =
   | { type: "add"; task: TaskView }
   | { type: "patch"; id: string; patch: Partial<TaskView> }
-  | { type: "reorder"; status: DragColumn; ids: string[] };
+  | { type: "reorder"; status: MovableColumn; ids: string[] };
 
 function applyChange(tasks: TaskView[], change: Change): TaskView[] {
   switch (change.type) {
@@ -88,8 +73,6 @@ export function TaskBoard({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ mode: "add" } | { mode: "edit"; id: string } | null>(null);
   const [mobileColumn, setMobileColumn] = useState<Column>("todo");
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [dragColumns, setDragColumns] = useState<Record<DragColumn, string[]> | null>(null);
   const { running, optimisticStop } = useTimer();
   const timer = useTimerActions();
 
@@ -111,10 +94,6 @@ export function TaskBoard({
       .filter((t) => t.status === "done")
       .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")),
   };
-  if (dragColumns) {
-    columns.todo = dragColumns.todo.map((id) => byId.get(id)!).filter(Boolean);
-    columns.in_progress = dragColumns.in_progress.map((id) => byId.get(id)!).filter(Boolean);
-  }
 
   // ── Actions ───────────────────────────────────────────────
   const previousSeconds = (t: TaskView) => t.trackedSeconds;
@@ -152,7 +131,7 @@ export function TaskBoard({
     },
   };
 
-  function saveOrder(status: DragColumn, ids: string[], movedId?: string) {
+  function saveOrder(status: MovableColumn, ids: string[], movedId?: string) {
     startTransition(async () => {
       if (status === "todo" && movedId && running?.task.id === movedId) {
         // Moving the running task back to To Do pauses it (reorder_tasks does the same in the database).
@@ -244,62 +223,6 @@ export function TaskBoard({
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
 
-  // ── Drag and drop ─────────────────────────────────────────
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-  );
-
-  const containerOf = (id: string, cols: Record<DragColumn, string[]>): DragColumn | null => {
-    if (id === "todo" || id === "in_progress") return id;
-    if (cols.todo.includes(id)) return "todo";
-    if (cols.in_progress.includes(id)) return "in_progress";
-    return null;
-  };
-
-  function onDragStart({ active }: DragStartEvent) {
-    setActiveId(String(active.id));
-    setDragColumns({ todo: columns.todo.map((t) => t.id), in_progress: columns.in_progress.map((t) => t.id) });
-  }
-
-  function onDragOver({ active, over }: DragOverEvent) {
-    if (!over || !dragColumns) return;
-    const from = containerOf(String(active.id), dragColumns);
-    const to = containerOf(String(over.id), dragColumns);
-    if (!from || !to || from === to) return;
-    setDragColumns((cols) => {
-      if (!cols) return cols;
-      const target = cols[to];
-      const overIndex = target.indexOf(String(over.id));
-      const index = overIndex >= 0 ? overIndex : target.length;
-      return {
-        ...cols,
-        [from]: cols[from].filter((id) => id !== active.id),
-        [to]: [...target.slice(0, index), String(active.id), ...target.slice(index)],
-      };
-    });
-  }
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    const cols = dragColumns;
-    setActiveId(null);
-    setDragColumns(null);
-    if (!cols || !over) return;
-    const id = String(active.id);
-    const container = containerOf(id, cols);
-    if (!container) return;
-    let ids = cols[container];
-    const overIndex = ids.indexOf(String(over.id));
-    const activeIndex = ids.indexOf(id);
-    if (overIndex >= 0 && overIndex !== activeIndex) ids = arrayMove(ids, activeIndex, overIndex);
-
-    const original = byId.get(id);
-    const before = boardTasks.filter((t) => t.status === container).sort(byOrder).map((t) => t.id);
-    if (original?.status === container && before.join() === ids.join()) return;
-    saveOrder(container, ids, id);
-  }
-
-  const activeTask = activeId ? byId.get(activeId) : undefined;
   const dialogTask = dialog?.mode === "edit" ? byId.get(dialog.id) : undefined;
   const isEmpty = boardTasks.length === 0;
   const openAdd = () => setDialog({ mode: "add" });
@@ -308,7 +231,7 @@ export function TaskBoard({
     <div className="mt-8 grid gap-6">
       <div className="flex items-center gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight">Tasks</h2>
+          <h2 className="font-heading text-lg font-semibold tracking-tight">Tasks</h2>
           <p className="text-sm text-muted-foreground">
             {dayTasks.length === 0
               ? "Nothing planned yet"
@@ -355,41 +278,27 @@ export function TaskBoard({
             ))}
           </div>
 
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCorners}
-            onDragStart={onDragStart}
-            onDragOver={onDragOver}
-            onDragEnd={onDragEnd}
-            onDragCancel={() => {
-              setActiveId(null);
-              setDragColumns(null);
-            }}
-          >
-            <LayoutGroup>
-              <div className="grid gap-4 md:grid-cols-3 md:gap-5">
-                {COLUMNS.map((col) => (
-                  <BoardColumn
-                    key={col.id}
-                    column={col}
-                    tasks={columns[col.id]}
-                    hiddenOnMobile={mobileColumn !== col.id}
-                    dragActive={activeId !== null}
-                    actions={actions}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    date={date}
-                  />
-                ))}
-              </div>
-            </LayoutGroup>
-            <DragOverlay>{activeTask ? <TaskCard task={activeTask} overlay {...actions} /> : null}</DragOverlay>
-          </DndContext>
+          <LayoutGroup>
+            <div className="grid gap-4 md:grid-cols-3 md:gap-5">
+              {COLUMNS.map((col) => (
+                <BoardColumn
+                  key={col.id}
+                  column={col}
+                  tasks={columns[col.id]}
+                  hiddenOnMobile={mobileColumn !== col.id}
+                  actions={actions}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  date={date}
+                />
+              ))}
+            </div>
+          </LayoutGroup>
         </>
       )}
 
       <p className="hidden text-center text-xs text-muted-foreground md:block">
-        <Kbd>N</Kbd> new task · <Kbd>Space</Kbd> play / pause selected · <Kbd>D</Kbd> mark selected as done · drag cards to reorder
+        <Kbd>N</Kbd> new task · <Kbd>Space</Kbd> play / pause selected · <Kbd>D</Kbd> mark selected as done
       </p>
 
       <TaskDialog
@@ -412,7 +321,6 @@ function BoardColumn({
   column,
   tasks,
   hiddenOnMobile,
-  dragActive,
   actions,
   selectedId,
   onSelect,
@@ -421,52 +329,12 @@ function BoardColumn({
   column: (typeof COLUMNS)[number];
   tasks: TaskView[];
   hiddenOnMobile: boolean;
-  dragActive: boolean;
   actions: CardActions;
   selectedId: string | null;
   onSelect: (id: string) => void;
   date: string;
 }) {
-  const sortable = column.id !== "done";
-  const { setNodeRef, isOver } = useDroppable({ id: column.id, disabled: !sortable });
   const totalEstimate = tasks.reduce((s, t) => s + t.estimated_minutes, 0);
-
-  const list = (
-    <div ref={setNodeRef} className={cn("flex min-h-28 flex-col gap-2.5 rounded-2xl transition-colors", isOver && "bg-primary/5 ring-2 ring-primary/20")}>
-      {tasks.map((task) => (
-        <motion.div
-          key={task.id}
-          layout={dragActive ? false : "position"}
-          layoutId={dragActive ? undefined : task.id}
-          transition={{ type: "spring", stiffness: 500, damping: 40 }}
-        >
-          {sortable && !task.id.startsWith("temp-") ? (
-            <SortableCard
-              task={task}
-              actions={actions}
-              selected={selectedId === task.id}
-              onSelect={onSelect}
-              showDate={task.planned_date !== date ? task.planned_date : undefined}
-            />
-          ) : (
-            <TaskCard
-              task={task}
-              {...actions}
-              onMove={undefined}
-              selected={selectedId === task.id}
-              onSelect={onSelect}
-              showDate={task.planned_date !== date ? task.planned_date : undefined}
-            />
-          )}
-        </motion.div>
-      ))}
-      {tasks.length === 0 && (
-        <p className="flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-border/80 px-3 text-center text-xs text-muted-foreground">
-          {column.id === "todo" ? "Nothing waiting" : column.id === "in_progress" ? "Press play on a task to start" : "Nothing finished yet"}
-        </p>
-      )}
-    </div>
-  );
 
   return (
     <section
@@ -475,7 +343,7 @@ function BoardColumn({
     >
       <header className="flex items-center gap-2 px-1.5 pt-1">
         <span className={cn("h-4 w-1 rounded-full", column.dot)} aria-hidden="true" />
-        <h2 className="text-sm font-semibold">{column.title}</h2>
+        <h2 className="font-heading text-sm font-semibold">{column.title}</h2>
         <span className="rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums shadow-xs">{tasks.length}</span>
         {totalEstimate > 0 && (
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
@@ -483,43 +351,26 @@ function BoardColumn({
           </span>
         )}
       </header>
-      {sortable ? (
-        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {list}
-        </SortableContext>
-      ) : (
-        list
-      )}
+      <div className="flex min-h-28 flex-col gap-2.5 rounded-2xl">
+        {tasks.map((task) => (
+          <motion.div key={task.id} layout="position" layoutId={task.id} transition={{ type: "spring", stiffness: 500, damping: 40 }}>
+            <TaskCard
+              task={task}
+              {...actions}
+              onMove={column.id === "done" || task.id.startsWith("temp-") ? undefined : actions.onMove}
+              selected={selectedId === task.id}
+              onSelect={onSelect}
+              showDate={task.planned_date !== date ? task.planned_date : undefined}
+            />
+          </motion.div>
+        ))}
+        {tasks.length === 0 && (
+          <p className="flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-border/80 px-3 text-center text-xs text-muted-foreground">
+            {column.id === "todo" ? "Nothing waiting" : column.id === "in_progress" ? "Press play on a task to start" : "Nothing finished yet"}
+          </p>
+        )}
+      </div>
     </section>
-  );
-}
-
-function SortableCard({
-  task,
-  actions,
-  selected,
-  onSelect,
-  showDate,
-}: {
-  task: TaskView;
-  actions: CardActions;
-  selected: boolean;
-  onSelect: (id: string) => void;
-  showDate?: string;
-}) {
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
-  return (
-    <TaskCard
-      ref={setNodeRef}
-      task={task}
-      {...actions}
-      selected={selected}
-      onSelect={onSelect}
-      showDate={showDate}
-      dragging={isDragging}
-      style={{ transform: CSS.Translate.toString(transform), transition, touchAction: "manipulation" }}
-      {...listeners}
-    />
   );
 }
 

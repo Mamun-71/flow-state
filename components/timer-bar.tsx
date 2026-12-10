@@ -10,7 +10,7 @@ import { safe } from "@/lib/safe";
 import { useElapsed, useRunningTodaySeconds } from "@/hooks/use-elapsed";
 import { useTimerActions } from "@/hooks/use-timer-actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatMinutes } from "@/lib/time";
 import { formatTime, fromLocalInput, toLocalInput } from "@/lib/dates";
@@ -141,25 +141,24 @@ function ForgottenPrompt({ sessionId, startedAt }: { sessionId: string; startedA
           }}
         >
           <PopoverTrigger render={<Button size="sm" variant="outline" />}>Set the end time</PopoverTrigger>
-          <PopoverContent className="w-72">
+          <PopoverContent className="w-80">
             <form
               className="grid gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                save();
+                if (endValue) save();
               }}
             >
-              <label className="grid gap-1.5 text-sm">
+              <div className="grid gap-1.5 text-sm">
                 When did you stop?
-                <Input
-                  type="datetime-local"
+                <DateTimePicker
                   value={endValue}
                   min={toLocalInput(startedAt)}
                   max={toLocalInput(new Date().toISOString())}
-                  onChange={(e) => setEndValue(e.target.value)}
-                  required
+                  onChange={setEndValue}
+                  aria-label="Stopped at"
                 />
-              </label>
+              </div>
               <Button type="submit" size="sm">
                 Stop timer at this time
               </Button>

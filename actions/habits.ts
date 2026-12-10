@@ -90,7 +90,8 @@ const logSchema = z.object({
   /** "rest" (planned day off) or "missed" set directly; otherwise the status comes from the entry. */
   mark: z.enum(["rest", "missed"]).optional(),
   value: z.number().int().min(0).max(10000).optional(),
-  detail: z.record(z.enum(PRAYERS.map((p) => p.key) as [string, ...string[]]), prayerMark).optional(),
+  // partialRecord: unmarked prayers are simply missing (z.record with enum keys needs all five).
+  detail: z.partialRecord(z.enum(PRAYERS.map((p) => p.key) as [string, ...string[]]), prayerMark).optional(),
   clean: z.boolean().optional(),
 });
 export type HabitLogInput = z.input<typeof logSchema>;

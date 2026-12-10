@@ -12,6 +12,7 @@ import { useElapsed, useTaskSeconds } from "@/hooks/use-elapsed";
 import { useTimer } from "@/components/timer-provider";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategorySelect, DateInput, DescriptionInput, FieldError, SubcategorySelect } from "@/components/task-fields";
@@ -426,15 +427,15 @@ function SessionForm({
         }
       }}
     >
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs">
+      <div className="grid gap-2">
+        <div className="grid gap-1 text-xs">
           Start
-          <Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className="h-9" />
-        </label>
-        <label className="grid gap-1 text-xs">
+          <DateTimePicker value={start} onChange={setStart} aria-label="Start" />
+        </div>
+        <div className="grid gap-1 text-xs">
           End
-          <Input type="datetime-local" value={end} min={start} onChange={(e) => setEnd(e.target.value)} className="h-9" />
-        </label>
+          <DateTimePicker value={end} min={start} onChange={setEnd} aria-label="End" />
+        </div>
       </div>
       {running && (
         <p className="text-xs text-muted-foreground">

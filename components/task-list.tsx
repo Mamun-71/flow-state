@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { startTransition, useEffect, useEffectEvent, useOptimistic, useRef, useState, useTransition } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   MoreHorizontalIcon,
@@ -17,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { changeTaskStatus, deleteTask } from "@/actions/tasks";
-import { useTimer } from "@/components/timer-provider";
+import { useLiveTotals, useTimer } from "@/components/timer-provider";
 import { useTimerActions } from "@/hooks/use-timer-actions";
 import { useElapsed } from "@/hooks/use-elapsed";
 import { TaskDialog } from "@/components/task-dialog";
@@ -31,7 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { CategoryWithSubs, TaskView } from "@/lib/data";
+import type { CategoryWithSubs, TaskPage, TaskView } from "@/lib/data";
 import type { TaskStatus } from "@/lib/database.types";
 import { dayOf, formatDayLabel, secondsToday } from "@/lib/dates";
 import { formatMinutes, formatMinutesLong } from "@/lib/time";
@@ -106,24 +109,70 @@ function groupTasks(tasks: TaskView[], frozen: Record<string, number>): Category
 // ── List ────────────────────────────────────────────────────────
 
 /**
- * Every task grouped by category, then subcategory; most recently active first.
+ * One page of tasks, grouped by category, then subcategory; most recently active first.
  * Each group header shows its progress: status counts and actual vs estimated time.
+ * The status filter, search and page live in the URL, so the database does the work.
  */
-export function TaskList({ tasks: serverTasks, categories, today }: { tasks: TaskView[]; categories: CategoryWithSubs[]; today: string }) {
+export function TaskList({
+  data,
+  status,
+  q: serverQuery,
+  categories,
+  today,
+}: {
+  data: TaskPage;
+  status: TaskStatus | null;
+  q: string;
+  categories: CategoryWithSubs[];
+  today: string;
+}) {
+  const serverTasks = data.tasks;
   const [tasks, patch] = useOptimistic(serverTasks, (list, { id, patch }: Patch) => list.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [editId, setEditId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(serverQuery);
+  // Back / Forward can change the search in the URL: show it, unless you have typed since.
+  const [syncedQuery, setSyncedQuery] = useState(serverQuery);
+  if (syncedQuery !== serverQuery) {
+    setSyncedQuery(serverQuery);
+    if (query.trim() === syncedQuery) setQuery(serverQuery);
+  }
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const { running, frozen, optimisticStop } = useTimer();
+  const { all: actualSeconds } = useLiveTotals();
   const timer = useTimerActions();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [loading, startLoading] = useTransition();
+  const filter: Filter = status ?? "all";
+
+  /** Go to a page of results; changing the filter or search starts again at page 1. */
+  const go = (next: { status?: Filter; q?: string; page?: number }, replace = false) => {
+    const params = new URLSearchParams();
+    const s = next.status ?? filter;
+    const text = (next.q ?? serverQuery).trim();
+    const page = next.page ?? 1;
+    if (s !== "all") params.set("status", s);
+    if (text) params.set("q", text);
+    if (page > 1) params.set("page", String(page));
+    const qs = params.toString();
+    const url = qs ? `${pathname}?${qs}` : pathname;
+    startLoading(() => (replace ? router.replace(url, { scroll: false }) : router.push(url, { scroll: next.page !== undefined })));
+  };
+
+  // Search as you type, once typing pauses.
+  const onSearch = useEffectEvent((text: string) => {
+    if (text.trim() !== serverQuery) go({ q: text }, true);
+  });
+  useEffect(() => {
+    const id = setTimeout(() => onSearch(query), 300);
+    return () => clearTimeout(id);
+  }, [query]);
 
   const visible = tasks.filter((t) => !hidden.has(t.id));
-  const overall = rollup(visible, frozen);
-  const q = query.trim().toLowerCase();
-  const shown = visible.filter((t) => (filter === "all" || t.status === filter) && (!q || t.title.toLowerCase().includes(q)));
-  const groups = groupTasks(shown, frozen);
+  const overall: Rollup = { ...data.overview, actualSeconds, last: "" };
+  const q = query.trim();
+  const groups = groupTasks(visible, frozen);
 
   const unhide = (id: string) =>
     setHidden((prev) => {
@@ -213,7 +262,7 @@ export function TaskList({ tasks: serverTasks, categories, today }: { tasks: Tas
   const allCollapsed = groups.length > 0 && groups.every((g) => collapsed.has(g.id));
   const editTask = editId ? visible.find((t) => t.id === editId) : undefined;
 
-  if (serverTasks.length === 0) {
+  if (data.overview.total === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
         <p className="text-sm text-muted-foreground">No tasks yet. Plan one on the Today page.</p>
@@ -247,7 +296,7 @@ export function TaskList({ tasks: serverTasks, categories, today }: { tasks: Tas
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setFilter(f)}
+                  onClick={() => f !== filter && go({ status: f })}
                   className={cn(
                     "inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
                     active && "border-primary/40 bg-primary/10 font-medium text-foreground",
@@ -288,22 +337,41 @@ export function TaskList({ tasks: serverTasks, categories, today }: { tasks: Tas
         </div>
       </section>
 
-      {groups.length === 0 ? (
-        <p className="rounded-3xl border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
-          No tasks match {q ? `“${query.trim()}”` : "this filter"}.
-        </p>
-      ) : (
-        groups.map((group) => (
-          <CategorySection
-            key={group.id}
-            group={group}
-            open={!collapsed.has(group.id)}
-            onToggle={() => toggle(group.id)}
-            today={today}
-            actions={rowActions}
-          />
-        ))
-      )}
+      <div aria-busy={loading} className={cn("grid gap-6 transition-opacity [&>*]:min-w-0", loading && "pointer-events-none opacity-60")}>
+        {groups.length === 0 ? (
+          <p className="rounded-3xl border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
+            {data.page > 1 && data.matching > 0 ? "Nothing on this page." : <>No tasks match {q ? `“${q}”` : "this filter"}.</>}
+          </p>
+        ) : (
+          groups.map((group) => (
+            <CategorySection
+              key={group.id}
+              group={group}
+              open={!collapsed.has(group.id)}
+              onToggle={() => toggle(group.id)}
+              today={today}
+              actions={rowActions}
+            />
+          ))
+        )}
+
+        {data.pageCount > 1 && (
+          <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+            <Button variant="outline" className="h-10 rounded-xl" disabled={data.page <= 1} onClick={() => go({ page: data.page - 1 })}>
+              <ChevronLeftIcon />
+              Newer
+            </Button>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              Page {data.page} of {data.pageCount}
+              <span className="hidden sm:inline"> · {data.matching} tasks</span>
+            </p>
+            <Button variant="outline" className="h-10 rounded-xl" disabled={data.page >= data.pageCount} onClick={() => go({ page: data.page + 1 })}>
+              Older
+              <ChevronRightIcon />
+            </Button>
+          </nav>
+        )}
+      </div>
 
       <TaskDialog
         task={editTask}
@@ -392,7 +460,7 @@ function CategorySection({
         <span className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: color }} aria-hidden="true" />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ChevronDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-          <h2 className="text-base font-semibold">{group.name}</h2>
+          <h2 className="font-heading text-base font-semibold">{group.name}</h2>
           <span className="text-sm text-muted-foreground tabular-nums">
             {s.done}/{s.total} done
           </span>

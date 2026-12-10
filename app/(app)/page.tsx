@@ -40,8 +40,10 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
               categoryColor: t.category?.color ?? null,
               trackedSeconds: t.trackedSeconds,
               todaySeconds: secondsOnDay(t.sessions, today),
+              lastWorked: t.sessions.reduce((m, s) => Math.max(m, Date.parse(s.ended_at ?? s.started_at)), 0),
             }))
-            .sort((a, b) => b.todaySeconds - a.todaySeconds)}
+            // The most recently paused first; the card shows 3.
+            .sort((a, b) => b.lastWorked - a.lastWorked)}
         />
       )}
       <TaskBoard key={date} date={date} today={today} tasks={board.tasks} carriedOver={board.carriedOver} categories={categories} />

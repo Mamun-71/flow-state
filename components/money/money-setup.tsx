@@ -41,7 +41,7 @@ export function MoneySetup({ data }: { data: Data }) {
 function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="rounded-3xl border bg-card p-4 shadow-xs md:p-5">
-      <h2 className="font-semibold">{title}</h2>
+      <h2 className="font-heading font-semibold">{title}</h2>
       {sub && <p className="mt-0.5 text-sm text-muted-foreground">{sub}</p>}
       <div className="mt-4">{children}</div>
     </section>

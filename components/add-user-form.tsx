@@ -41,7 +41,7 @@ export function AddUserForm() {
         });
       }}
     >
-      <h2 className="font-medium">Add a user</h2>
+      <h2 className="font-heading font-medium">Add a user</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted-foreground">
         They sign in with this temporary password and can change it in Settings.
       </p>

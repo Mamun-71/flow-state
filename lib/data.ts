@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr, weekStart } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
-import type { AdminUserRow, Category, Profile, Subcategory, Task, TimeSession } from "@/lib/database.types";
+import type { AdminUserRow, Category, Profile, Subcategory, Task, TaskStatus, TimeSession } from "@/lib/database.types";
 
 export type CategoryWithSubs = Category & { subcategories: Subcategory[] };
 
@@ -304,3 +304,57 @@ export async function getAllTasks(): Promise<TaskView[]> {
   return withSessions(tasks, sessions);
 }
 
+
+export const TASKS_PAGE_SIZE = 25;
+
+export type TaskPage = {
+  tasks: TaskView[];
+  page: number;
+  pageCount: number;
+  /** Tasks matching the status filter and search. */
+  matching: number;
+  /** Across all tasks (ignores the filter and search). */
+  overview: { total: number; todo: number; in_progress: number; done: number; estimateMinutes: number };
+};
+
+/**
+ * One page of tasks for the Tasks page, most recently active first, with only that
+ * page's sessions. Filtering and search happen in the database, so the page stays fast
+ * however many tasks there are.
+ */
+export async function getTaskPage({ page, status, q }: { page: number; status: TaskStatus | null; q: string }): Promise<TaskPage> {
+  const supabase = await createClient();
+  const from = (Math.max(1, page) - 1) * TASKS_PAGE_SIZE;
+
+  let query = supabase
+    .from("tasks")
+    .select(TASK_SELECT, { count: "exact" })
+    .order("updated_at", { ascending: false })
+    .order("created_at", { ascending: false })
+    .range(from, from + TASKS_PAGE_SIZE - 1);
+  if (status) query = query.eq("status", status);
+  // Treat % and _ in the search as plain characters, not wildcards.
+  if (q) query = query.ilike("title", `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
+
+  const [pageResult, all] = await Promise.all([
+    query.overrideTypes<Task[], { merge: false }>(),
+    readAll<{ status: TaskStatus; estimated_minutes: number }>((a, b) =>
+      supabase.from("tasks").select("status, estimated_minutes").order("id").range(a, b),
+    ),
+  ]);
+  if (pageResult.error) throw pageResult.error;
+
+  const overview = { total: all.length, todo: 0, in_progress: 0, done: 0, estimateMinutes: 0 };
+  for (const t of all) {
+    overview[t.status] += 1;
+    overview.estimateMinutes += t.estimated_minutes;
+  }
+  const matching = pageResult.count ?? 0;
+  return {
+    tasks: await withSessions(pageResult.data ?? []),
+    page: Math.max(1, page),
+    pageCount: Math.max(1, Math.ceil(matching / TASKS_PAGE_SIZE)),
+    matching,
+    overview,
+  };
+}

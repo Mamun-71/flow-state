@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createNote, deleteNote, saveNote } from "@/actions/notes";
 import { NotesIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { formatDate, formatDayLabel } from "@/lib/dates";
 import type { Note } from "@/lib/database.types";
@@ -123,7 +124,7 @@ export function NotesView({ notes: initial, today }: { notes: Note[]; today: str
           <div className="grid gap-4 md:max-h-[calc(100dvh-16rem)] md:overflow-y-auto md:pr-1">
             {groups.map((g) => (
               <section key={g.key} aria-label={g.title} className="grid gap-1.5">
-                <h2 className="px-1 text-xs font-medium text-muted-foreground">{g.title}</h2>
+                <h2 className="font-heading px-1 text-xs font-medium text-muted-foreground">{g.title}</h2>
                 <ul className="grid gap-1.5">
                   {g.notes.map((n) => {
                     const mood = MOODS.find((m) => m.value === n.mood);
@@ -247,16 +248,14 @@ function NoteEditor({
         <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => (void flush(), onBack())} aria-label="Back to notes">
           <ArrowLeftIcon />
         </Button>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="sr-only">Day</span>
-          <input
-            type="date"
-            value={draft.day}
-            max={today}
-            onChange={(e) => e.target.value && update({ day: e.target.value }, true)}
-            className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-          />
-        </label>
+        <DatePicker
+          size="sm"
+          value={draft.day}
+          max={today}
+          onChange={(d) => d && update({ day: d }, true)}
+          aria-label="Day"
+          className="w-auto min-w-44"
+        />
         <div className="ml-auto flex items-center gap-1">
           <span className="mr-2 text-xs text-muted-foreground" aria-live="polite">
             {status === "saving" ? "Saving…" : status === "pending" ? "Editing…" : status === "error" ? "Not saved" : "Saved"}

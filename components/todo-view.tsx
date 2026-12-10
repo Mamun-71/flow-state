@@ -5,6 +5,7 @@ import { CalendarIcon, CheckIcon, FlagIcon, PlusIcon, Trash2Icon } from "lucide-
 import { toast } from "sonner";
 import { clearCompletedTodos, createTodo, deleteTodo, setTodoDone, updateTodo } from "@/actions/todos";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -449,7 +450,7 @@ function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: strin
                 {q.label}
               </button>
             ))}
-            <Input id="todo-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-9 w-auto" />
+            <DatePicker id="todo-due" size="sm" value={due} onChange={setDue} clearable placeholder="Pick a day" className="w-auto min-w-44" />
           </div>
         </div>
         <div className="grid gap-1.5">
