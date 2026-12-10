@@ -8,17 +8,17 @@ import { NotesIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatDayLabel } from "@/lib/dates";
+import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { Note } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
 
 export const MOODS = [
-  { value: 1, label: "Rough", icon: AngryIcon, color: "text-rose-500" },
-  { value: 2, label: "Low", icon: FrownIcon, color: "text-orange-500" },
-  { value: 3, label: "Okay", icon: MehIcon, color: "text-amber-500" },
-  { value: 4, label: "Good", icon: SmileIcon, color: "text-lime-600 dark:text-lime-400" },
-  { value: 5, label: "Great", icon: LaughIcon, color: "text-emerald-500" },
+  { value: 1, label: "Rough", icon: AngryIcon, color: "text-rose-500", bg: "bg-rose-500" },
+  { value: 2, label: "Low", icon: FrownIcon, color: "text-orange-500", bg: "bg-orange-500" },
+  { value: 3, label: "Okay", icon: MehIcon, color: "text-amber-500", bg: "bg-amber-500" },
+  { value: 4, label: "Good", icon: SmileIcon, color: "text-lime-600 dark:text-lime-400", bg: "bg-lime-500" },
+  { value: 5, label: "Great", icon: LaughIcon, color: "text-emerald-500", bg: "bg-emerald-500" },
 ] as const;
 
 /** #hashtags in the text are the note's tags (like Bear). */
@@ -74,11 +74,13 @@ export function NotesView({ notes: initial, today }: { notes: Note[]; today: str
   }
 
   return (
+    <div className="grid gap-6">
+      <NotesLedger notes={notes} today={today} />
     <div className="grid gap-4 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-6">
       {/* List */}
       <aside className={cn("grid content-start gap-3", mobileEditing && "hidden md:grid")} aria-label="Notes">
         <Button
-          className="h-11 justify-start gap-2 rounded-2xl px-4 shadow-md shadow-primary/20"
+          className="h-11 justify-start gap-2 rounded-xl px-4"
           disabled={creating}
           onClick={() => (todaysNote ? open(todaysNote.id) : newNote(today))}
         >
@@ -124,8 +126,8 @@ export function NotesView({ notes: initial, today }: { notes: Note[]; today: str
           <div className="grid gap-4 md:max-h-[calc(100dvh-16rem)] md:overflow-y-auto md:pr-1">
             {groups.map((g) => (
               <section key={g.key} aria-label={g.title} className="grid gap-1.5">
-                <h2 className="font-heading px-1 text-xs font-medium text-muted-foreground">{g.title}</h2>
-                <ul className="grid gap-1.5">
+                <h2 className="px-1 font-heading text-sm font-semibold">{g.title}</h2>
+                <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
                   {g.notes.map((n) => {
                     const mood = MOODS.find((m) => m.value === n.mood);
                     const snippet = n.title.trim() ? n.body.trim().slice(0, 90) : n.body.trim().split("\n").slice(1).join(" ").slice(0, 90);
@@ -136,8 +138,8 @@ export function NotesView({ notes: initial, today }: { notes: Note[]; today: str
                           onClick={() => open(n.id)}
                           aria-current={n.id === selectedId ? "true" : undefined}
                           className={cn(
-                            "grid w-full gap-0.5 rounded-2xl border bg-card px-3.5 py-3 text-left shadow-xs transition-all outline-none hover:border-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50",
-                            n.id === selectedId && "border-primary/40 bg-primary/[0.06] shadow-sm",
+                            "relative grid w-full gap-0.5 px-3.5 py-3 text-left transition-colors outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                            n.id === selectedId && "bg-primary/[0.07] before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary",
                           )}
                         >
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -180,6 +182,84 @@ export function NotesView({ notes: initial, today }: { notes: Note[]; today: str
           </div>
         )}
       </div>
+    </div>
+    </div>
+  );
+}
+
+/** The journal at a glance: how much, how often, and how the days felt. */
+function NotesLedger({ notes, today }: { notes: Note[]; today: string }) {
+  const days = new Set(notes.map((n) => n.day));
+  const month = today.slice(0, 7);
+  const monthDays = [...days].filter((d) => d.startsWith(month)).length;
+  const dayOfMonth = Number(today.slice(8));
+
+  // Consecutive days with a note, ending today (or yesterday, if today isn't written yet).
+  let streak = 0;
+  let d = days.has(today) ? today : addDays(today, -1);
+  while (days.has(d)) {
+    streak++;
+    d = addDays(d, -1);
+  }
+
+  // Mood per day for the last 14 days (the latest note's mood that day).
+  const moodByDay = new Map<string, number>();
+  for (const n of [...notes].sort((a, b) => a.updated_at.localeCompare(b.updated_at))) if (n.mood) moodByDay.set(n.day, n.mood);
+  const strip = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+  const moods = strip.map((day) => moodByDay.get(day)).filter((m): m is number => Boolean(m));
+  const avg = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : null;
+  const avgMood = MOODS.find((m) => m.value === avg);
+
+  const words = notes.reduce((a, n) => a + (n.body.trim() ? n.body.trim().split(/\s+/).length : 0), 0);
+
+  return (
+    <section aria-label="Overview" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+      <div className="col-span-3 flex flex-col p-5 md:p-6 lg:col-span-1">
+        <p className="text-sm text-muted-foreground">Days written this month</p>
+        <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">
+          {monthDays}
+          <span className="ml-2 text-2xl font-medium tracking-tight text-muted-foreground">of {dayOfMonth}</span>
+        </p>
+        <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+          {days.has(today) ? "Today's page is written" : "Today's page is still blank"}
+        </p>
+      </div>
+      <LedgerEntry label="Writing streak" value={`${streak} ${streak === 1 ? "day" : "days"}`}>
+        {streak ? "In a row, up to now" : "Write today to start one"}
+      </LedgerEntry>
+      <LedgerEntry label="All notes" value={String(notes.length)} className="border-l">
+        {words.toLocaleString()} {words === 1 ? "word" : "words"} in all
+      </LedgerEntry>
+      <div className="flex min-w-0 flex-col border-t border-l p-3 sm:p-5 md:p-6 lg:border-t-0">
+        <p className="text-sm text-muted-foreground">Mood, last 14 days</p>
+        <p className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">{avgMood ? avgMood.label : "–"}</p>
+        <ol className="mt-auto flex gap-0.5 pt-3" aria-label="Mood each day">
+          {strip.map((day) => {
+            const m = MOODS.find((x) => x.value === moodByDay.get(day));
+            return (
+              <li
+                key={day}
+                title={`${formatDate(day, "EEE d MMM")}: ${m ? m.label : "no mood"}`}
+                className={cn("h-4 flex-1 rounded-[3px]", m ? m.bg : "bg-muted")}
+              >
+                <span className="sr-only">
+                  {formatDate(day, "d MMM")}: {m ? m.label : "no mood"}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function LedgerEntry({ label, value, className, children }: { label: string; value: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", className)}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -243,7 +323,7 @@ function NoteEditor({
   const tags = tagsOf(draft.body);
 
   return (
-    <article className="flex min-h-[60dvh] flex-col overflow-hidden rounded-3xl border bg-card shadow-sm">
+    <article className="flex min-h-[60dvh] flex-col overflow-hidden rounded-3xl border bg-card">
       <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5 md:px-5">
         <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => (void flush(), onBack())} aria-label="Back to notes">
           <ArrowLeftIcon />
@@ -311,7 +391,7 @@ function NoteEditor({
           onChange={(e) => update({ title: e.target.value })}
           placeholder="Title"
           maxLength={200}
-          className="bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/50 md:text-3xl"
+          className="bg-transparent font-heading text-3xl font-semibold tracking-[-0.03em] outline-none placeholder:text-muted-foreground/50 md:text-4xl"
         />
 
         <fieldset className="flex flex-wrap items-center gap-1">
@@ -326,8 +406,8 @@ function NoteEditor({
               title={m.label}
               aria-label={m.label}
               className={cn(
-                "flex size-9 items-center justify-center rounded-xl outline-none transition-all focus-visible:ring-3 focus-visible:ring-ring/50",
-                draft.mood === m.value ? cn("scale-110 bg-muted", m.color) : "text-muted-foreground/60 hover:bg-muted hover:text-foreground",
+                "flex size-9 items-center justify-center rounded-xl outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                draft.mood === m.value ? cn("bg-muted ring-1 ring-border", m.color) : "text-muted-foreground/60 hover:bg-muted hover:text-foreground",
               )}
             >
               <m.icon className="size-5" />

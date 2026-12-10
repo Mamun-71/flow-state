@@ -99,23 +99,47 @@ export function TodoView({ todos: serverTodos, today }: { todos: Todo[]; today: 
 
   return (
     <div className="grid gap-6">
-      {/* At a glance */}
-      <section aria-label="Overview" className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex items-center gap-4 rounded-3xl border bg-card p-4 pr-6 shadow-xs">
-          <Ring ratio={todayRatio} label={todayTotal ? `${doneToday.length}/${todayTotal}` : "–"} />
-          <div>
-            <p className="text-xs text-muted-foreground">Today</p>
-            <p className="text-lg font-semibold">
-              {todayTotal === 0 ? "Nothing due" : todayRatio === 1 ? "All done" : `${todayTotal - doneToday.length} left`}
-            </p>
-            <p className="text-xs text-muted-foreground">{doneToday.length} finished today</p>
-          </div>
+      {/* The ledger: today first */}
+      <section aria-label="Overview" className="grid grid-cols-3 overflow-hidden rounded-3xl border bg-card lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-3 flex flex-col p-5 md:p-6 lg:col-span-1">
+          <p className="text-sm text-muted-foreground">Left for today</p>
+          <p className="mt-2 font-heading text-5xl leading-none font-semibold tracking-[-0.04em] tabular-nums">
+            {todayTotal === 0 ? "0" : todayTotal - doneToday.length}
+          </p>
+          {todayTotal > 0 && (
+            <div
+              className="mt-5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={`${doneToday.length} of ${todayTotal} done today`}
+            >
+              {doneToday.length > 0 && <span className="h-full rounded-full bg-status-done" style={{ flexGrow: doneToday.length }} />}
+              {overdue.length > 0 && <span className="h-full rounded-full bg-destructive/70" style={{ flexGrow: overdue.length }} />}
+              {dueToday.length > 0 && <span className="h-full rounded-full bg-muted-foreground/25" style={{ flexGrow: dueToday.length }} />}
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+            {todayTotal === 0
+              ? "Nothing due today"
+              : todayRatio === 1
+                ? `All ${todayTotal} done. Nice work.`
+                : `${doneToday.length} of ${todayTotal} done${overdue.length ? `, ${overdue.length} overdue` : ""}`}
+          </p>
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="Open" value={open.length} />
-          <Stat label="Overdue" value={overdue.length} tone={overdue.length ? "bad" : undefined} />
-          <Stat label="Done this week" value={doneThisWeek} tone={doneThisWeek ? "good" : undefined} />
-        </div>
+        <Stat label="Open" value={open.length} hint={anytime.length ? `${anytime.length} with no date` : "All have a date"} />
+        <Stat
+          label="Overdue"
+          value={overdue.length}
+          tone={overdue.length ? "bad" : undefined}
+          hint={overdue.length ? "Past their due date" : "Nothing late"}
+          className="border-l"
+        />
+        <Stat
+          label="Done this week"
+          value={doneThisWeek}
+          tone={doneThisWeek ? "good" : undefined}
+          hint={`${doneToday.length} today`}
+          className="border-l"
+        />
       </section>
 
       <QuickAdd today={today} onAdd={add} defaultDue={view === "today" ? today : null} />
@@ -190,41 +214,20 @@ export function TodoView({ todos: serverTodos, today }: { todos: Todo[]; today: 
   );
 }
 
-function Ring({ ratio, label }: { ratio: number; label: string }) {
-  const r = 26;
-  const c = 2 * Math.PI * r;
+function Stat({ label, value, hint, tone, className }: { label: string; value: number; hint?: string; tone?: "good" | "bad"; className?: string }) {
   return (
-    <div className="relative size-16 shrink-0" aria-hidden="true">
-      <svg viewBox="0 0 64 64" className="size-16 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" className="stroke-muted" />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - ratio)}
-          className="stroke-primary transition-[stroke-dashoffset] duration-700 ease-out"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums">{label}</span>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number; tone?: "good" | "bad" }) {
-  return (
-    <div className="rounded-3xl border bg-card p-4 shadow-xs">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-2xl font-bold tabular-nums", tone === "bad" && "text-destructive", tone === "good" && "text-status-done")}>{value}</p>
+    <div className={cn("flex min-w-0 flex-col border-t p-3 sm:p-5 md:p-6 lg:border-t-0 lg:border-l", className)}>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className={cn("mt-2 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tone === "bad" && "text-destructive", tone === "good" && "text-status-done")}>
+        {value}
+      </p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-2xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{text}</p>;
+  return <p className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">{text}</p>;
 }
 
 function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { title: string; due: string | null; priority: number }) => void; defaultDue: string | null }) {
@@ -233,7 +236,7 @@ function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { ti
   const due = parsed.due ?? defaultDue;
   return (
     <form
-      className="flex flex-wrap items-center gap-2 rounded-3xl border bg-card p-2 pl-4 shadow-xs focus-within:ring-3 focus-within:ring-ring/30"
+      className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 pl-4 focus-within:border-primary/40 focus-within:ring-3 focus-within:ring-ring/30"
       onSubmit={(e) => {
         e.preventDefault();
         if (!parsed.title.trim()) return;
@@ -268,7 +271,7 @@ function QuickAdd({ today, onAdd, defaultDue }: { today: string; onAdd: (v: { ti
           )}
         </span>
       )}
-      <Button type="submit" className="h-10 rounded-2xl px-4" disabled={!parsed.title.trim()}>
+      <Button type="submit" className="h-10 rounded-xl px-4" disabled={!parsed.title.trim()}>
         Add
       </Button>
     </form>
@@ -296,12 +299,12 @@ function Group({
   if (todos.length === 0) return empty ? <Empty text={empty} /> : null;
   return (
     <section aria-label={title} className="grid gap-1.5">
-      <h2 className={cn("flex items-baseline gap-2 px-1 text-sm font-semibold", tone === "bad" && "text-destructive")}>
+      <h2 className={cn("flex items-baseline gap-2 px-1 font-heading text-base font-semibold", tone === "bad" && "text-destructive")}>
         {title}
         {sub && <span className="text-xs font-normal text-muted-foreground">{sub}</span>}
         <span className="text-xs font-normal text-muted-foreground tabular-nums">{todos.length}</span>
       </h2>
-      <ul className="grid gap-1.5">
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
         {todos.map((t) => (
           <TodoRow key={t.id} todo={t} {...row} />
         ))}
@@ -317,8 +320,8 @@ function TodoRow({ todo, today, onToggle, onEdit, onRemove }: { todo: Todo; toda
   return (
     <li
       className={cn(
-        "group/row flex cursor-pointer items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 shadow-xs transition-all hover:border-foreground/15 hover:shadow-sm",
-        done && "bg-card/60 shadow-none",
+        "group/row flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40 md:px-4",
+        done && "bg-muted/20",
       )}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("button")) return;
@@ -404,7 +407,7 @@ function TodoForm({ todo, today, onClose, onDelete }: { todo: Todo; today: strin
         });
       }}
     >
-      <div className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pt-5 pb-4 pr-12">
+      <div className="flex items-start gap-3 border-b px-5 pt-5 pb-4 pr-12">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
           <TodoIcon className="size-5.5" />
         </span>
