@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Offline · DaybookLife</title>
+    <meta name="theme-color" content="#f3efe3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14151c" media="(prefers-color-scheme: dark)" />
+    <style>
+      :root { --bg: #f3efe3; --card: #fffdf7; --ink: #1d2b4c; --muted: #5d6478; --line: #e3dccb; --accent: #f2a93b; color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #14151c; --card: #1b1d26; --ink: #eceef5; --muted: #9aa0b4; --line: #2a2d3a; } }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body { display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      main { width: 100%; max-width: 380px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 36px 28px 28px; }
+      img { width: 56px; height: 56px; border-radius: 16px; }
+      h1 { margin: 20px 0 6px; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; }
+      p { margin: 0; color: var(--muted); }
+      button { margin-top: 24px; width: 100%; height: 44px; border: 0; border-radius: 14px; background: var(--ink); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .note { margin-top: 14px; font-size: 13px; }
+      .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="" />
+      <h1>You're offline</h1>
+      <p>DaybookLife needs the internet to load your day. Nothing you saved is lost.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+      <p class="note"><span class="dot" aria-hidden="true"></span>This page reloads by itself when you're back online.</p>
+    </main>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>
