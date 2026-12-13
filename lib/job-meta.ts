@@ -44,3 +44,31 @@ export function jobCode(serial: number): string {
 
 /** Jobs shown per page. */
 export const JOBS_PAGE_SIZE = 12;
+
+type Sortable = { exam_date: string | null; apply_date: string; result: string | null; created_at: string };
+
+/** 0: has an exam date, 1: no exam date, 2: failed (always last). */
+function jobGroup(j: Sortable): number {
+  if (j.result === "fail") return 2;
+  return j.exam_date ? 0 : 1;
+}
+
+/**
+ * The Jobs list order:
+ * 1. jobs with an exam date: upcoming exams soonest first, then past exams, latest first;
+ * 2. then the rest, earliest application first;
+ * 3. failed jobs at the end, earliest application first.
+ */
+export function compareJobs(a: Sortable, b: Sortable, today: string): number {
+  const ga = jobGroup(a);
+  const gb = jobGroup(b);
+  if (ga !== gb) return ga - gb;
+  if (ga === 0) {
+    const pa = a.exam_date! < today;
+    const pb = b.exam_date! < today;
+    if (pa !== pb) return pa ? 1 : -1;
+    const byExam = pa ? b.exam_date!.localeCompare(a.exam_date!) : a.exam_date!.localeCompare(b.exam_date!);
+    if (byExam) return byExam;
+  }
+  return a.apply_date.localeCompare(b.apply_date) || a.created_at.localeCompare(b.created_at);
+}

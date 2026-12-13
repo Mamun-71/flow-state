@@ -9,9 +9,11 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   CheckCircle2Icon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleDashedIcon,
+  CopyIcon,
   ExternalLinkIcon,
   GraduationCapIcon,
   PencilIcon,
@@ -447,11 +449,7 @@ function JobCard({ job, onEdit, onDelete }: { job: JobApplication; onEdit: () =>
           {job.organization.trim().charAt(0).toUpperCase() || "?"}
         </span>
         <div className="min-w-0 flex-1">
-          {job.serial > 0 && (
-            <span className="mb-1 inline-flex rounded-md border border-primary/20 bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
-              {jobCode(job.serial)}
-            </span>
-          )}
+          {job.serial > 0 && <CopyJobId code={jobCode(job.serial)} />}
           <h3 className="truncate font-semibold" title={job.title}>
             {job.title}
           </h3>
@@ -819,5 +817,42 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The job's code (Job#12) with a button that copies it. */
+function CopyJobId({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      toast.success(`Copied ${code}`);
+    } catch {
+      toast.error("Couldn't copy. Select the code and copy it instead.");
+    }
+  };
+
+  return (
+    <span className="mb-1 inline-flex items-center gap-0.5">
+      <span className="inline-flex rounded-md border border-primary/20 bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary select-all">
+        {code}
+      </span>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={copied ? `${code} copied` : `Copy ${code}`}
+        title={copied ? "Copied" : "Copy Job ID"}
+        className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {copied ? <CheckIcon className="size-3.5 text-status-done" /> : <CopyIcon className="size-3.5" />}
+      </button>
+    </span>
   );
 }

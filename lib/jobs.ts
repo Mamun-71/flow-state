@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { JobApplication, JobResult, JobStatus } from "@/lib/database.types";
-import { JOBS_PAGE_SIZE, daysUntil } from "@/lib/job-meta";
+import { readAll } from "@/lib/data";
+import { JOBS_PAGE_SIZE, compareJobs, daysUntil } from "@/lib/job-meta";
 import { JOB_GRADES, JOB_STATUSES } from "@/lib/validation";
 
 /** Which SQL file still needs running: none, 004 (the table) or 006 (codes, exam dates). */
@@ -92,30 +93,30 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
   const ready = setup === "ok";
 
   // ── The page ──────────────────────────────────────────────
-  let query = supabase.from("job_applications").select("*", { count: "exact" });
-  if (filters.status === "pass" || filters.status === "fail") query = query.eq("result", filters.status);
-  else if (filters.status) query = query.eq("status", filters.status);
-  if (filters.grade === "none") query = query.is("grade", null);
-  else if (filters.grade) query = query.eq("grade", Number(filters.grade));
-
-  if (filters.q) {
-    const code = ready ? parseCode(filters.q) : null;
-    // PostgREST filter syntax: keep only characters that can't break it.
-    const text = filters.q.replace(/[,()*%\\"':]/g, " ").replace(/\s+/g, " ").trim();
-    const textMatch = text
-      ? [`title.ilike.*${text}*`, `organization.ilike.*${text}*`, `post_name.ilike.*${text}*`, ...(ready ? [`notes.ilike.*${text}*`] : [])]
-      : [];
+  const code = filters.q && ready ? parseCode(filters.q) : null;
+  // PostgREST filter syntax: keep only characters that can't break it.
+  const text = filters.q.replace(/[,()*%\\"':]/g, " ").replace(/\s+/g, " ").trim();
+  const textMatch = text
+    ? [`title.ilike.*${text}*`, `organization.ilike.*${text}*`, `post_name.ilike.*${text}*`, ...(ready ? [`notes.ilike.*${text}*`] : [])]
+    : [];
+  /** The filtered query, built fresh for each batch of rows readAll fetches. */
+  const matching = () => {
+    let query = supabase.from("job_applications").select("*");
+    if (filters.status === "pass" || filters.status === "fail") query = query.eq("result", filters.status);
+    else if (filters.status) query = query.eq("status", filters.status);
+    if (filters.grade === "none") query = query.is("grade", null);
+    else if (filters.grade) query = query.eq("grade", Number(filters.grade));
     if (code?.exact) query = query.eq("serial", code.serial);
     else if (code) query = query.or([`serial.eq.${code.serial}`, ...textMatch].join(","));
     else if (textMatch.length) query = query.or(textMatch.join(","));
-  }
+    return query;
+  };
 
   const from = (filters.page - 1) * JOBS_PAGE_SIZE;
-  const [pageRes, allRes, upcoming] = await Promise.all([
-    query
-      .order("apply_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .range(from, from + JOBS_PAGE_SIZE - 1),
+  const [matched, allRes, upcoming] = await Promise.all([
+    // Every matching job: the order (exam dates first, then earliest applied, failed last)
+    // mixes several rules, so it's sorted here and then cut into pages.
+    readAll<JobApplication>((a, b) => matching().order("id").range(a, b)),
     // Small columns of every job, for the tiles, pipeline and filter counts.
     supabase.from("job_applications").select("status, result, grade"),
     ready ? getUpcomingExams(today, 4) : Promise.resolve([]),
@@ -133,24 +134,18 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
     summary.byGrade[g] = (summary.byGrade[g] ?? 0) + 1;
   }
 
-  let jobs: JobApplication[] = [];
-  let total = 0;
-  if (pageRes.error?.code === "PGRST103") {
-    // Past the last page: the caller redirects using the real count.
-    const { count } = await query.range(0, 0);
-    total = count ?? 0;
-  } else if (pageRes.error) {
-    throw pageRes.error;
-  } else {
-    total = pageRes.count ?? 0;
-    jobs = pageRes.data.map((j) => ({
+  const total = matched.length;
+  // Past the last page this is empty; the caller redirects using the real count.
+  const jobs: JobApplication[] = matched
+    .map((j) => ({
       ...j,
       exam_date: j.exam_date ?? null,
       circular_url: j.circular_url ?? null,
       notes: j.notes ?? null,
       serial: j.serial ?? 0,
-    }));
-  }
+    }))
+    .sort((a, b) => compareJobs(a, b, today))
+    .slice(from, from + JOBS_PAGE_SIZE);
 
   return {
     jobs,
