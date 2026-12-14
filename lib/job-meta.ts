@@ -72,3 +72,21 @@ export function compareJobs(a: Sortable, b: Sortable, today: string): number {
   }
   return a.apply_date.localeCompare(b.apply_date) || a.created_at.localeCompare(b.created_at);
 }
+
+/**
+ * The Jobs list views. All but "all" leave failed jobs out.
+ * "" (the default): by applied date, earliest first
+ * desc: by applied date, latest first
+ * exam: only jobs with an exam date, upcoming soonest first, then past exams
+ * nofail: exam dates first, then earliest applied
+ * all: everything, failed jobs last
+ */
+export const JOB_VIEWS = ["desc", "exam", "nofail", "all"] as const;
+export type JobView = (typeof JOB_VIEWS)[number] | "";
+
+export function sortJobs<T extends Sortable>(jobs: T[], view: JobView, today: string): T[] {
+  const byApply = (a: T, b: T) => a.apply_date.localeCompare(b.apply_date) || a.created_at.localeCompare(b.created_at);
+  if (view === "") return [...jobs].sort(byApply);
+  if (view === "desc") return [...jobs].sort((a, b) => byApply(b, a));
+  return [...jobs].sort((a, b) => compareJobs(a, b, today));
+}

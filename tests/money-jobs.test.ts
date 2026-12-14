@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTaka, isMonthStr, monthBounds, parseTaka, shiftMonth } from "@/lib/money-rules";
-import { compareJobs, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
+import { compareJobs, sortJobs, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
 
 describe("formatTaka (amounts are stored in poisha)", () => {
   it("uses Bangladeshi digit grouping", () => {
@@ -93,5 +93,16 @@ describe("compareJobs", () => {
     ];
     const order = [...jobs].sort((a, b) => compareJobs(a, b, "2026-12-10")).map((j) => j.id);
     expect(order).toEqual(["exam-soon", "exam-later", "exam-past", "passed", "early-apply", "late-apply", "failed-old", "failed-new"]);
+  });
+});
+
+describe("sortJobs", () => {
+  const job = (id: string, apply_date: string, exam_date: string | null = null) => ({ id, apply_date, exam_date, result: null, created_at: `${apply_date}T00:00:00Z` });
+  const jobs = [job("b", "2026-05-01", "2026-12-20"), job("a", "2026-03-01"), job("c", "2026-08-01", "2026-12-16")];
+
+  it("orders by apply date either way, or exam dates first", () => {
+    expect(sortJobs(jobs, "", "2026-12-14").map((j) => j.id)).toEqual(["a", "b", "c"]);
+    expect(sortJobs(jobs, "desc", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
+    expect(sortJobs(jobs, "exam", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
   });
 });

@@ -48,7 +48,7 @@ import { JOB_GRADES, JOB_STATUSES, jobSchema, type JobFormInput, type JobFormVal
 import type { JobApplication, JobResult, JobStatus } from "@/lib/database.types";
 import { diffDays, formatDate, todayStr } from "@/lib/dates";
 import { JOBS_PAGE_SIZE, JOB_STAGES, JOB_STATUS_LABEL, URGENCY_CLASS, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
-import type { JobFilters, JobStatusFilter, JobsPage, UpcomingExam } from "@/lib/jobs";
+import type { JobFilters, JobView, JobsPage, UpcomingExam } from "@/lib/jobs";
 import { Textarea } from "@/components/ui/textarea";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
@@ -65,7 +65,7 @@ const RESULT_OPTIONS: { value: "" | JobResult; label: string; icon: typeof Check
 const GRADE_OPTIONS = [...JOB_GRADES.map((g) => ({ value: String(g), label: `Grade ${g}` })), { value: "none", label: "No grade" }];
 
 /**
- * The Jobs page. Filters, search and the page live in the URL (?q=&status=&grade=&page=),
+ * The Jobs page. Filters, search and the page live in the URL (?q=&view=&grade=&page=),
  * so the server sends one page at a time and links can be shared or bookmarked.
  */
 export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilters }) {
@@ -82,7 +82,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
     const f = { ...filters, page: 1, ...next };
     const params = new URLSearchParams();
     if (f.q) params.set("q", f.q);
-    if (f.status) params.set("status", f.status);
+    if (f.view) params.set("view", f.view);
     if (f.grade) params.set("grade", f.grade);
     if (f.page > 1) params.set("page", String(f.page));
     const qs = params.toString();
@@ -110,13 +110,16 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
 
   const decided = summary.passed + summary.failed;
   const rate = decided ? Math.round((summary.passed / decided) * 100) : null;
-  const filtered = Boolean(filters.q || filters.status || filters.grade);
+  const filtered = Boolean(filters.q || filters.view || filters.grade);
 
-  const chips: { value: JobStatusFilter; label: string; count: number }[] = [
-    { value: "", label: "All", count: summary.total },
-    ...JOB_STATUSES.map((s) => ({ value: s as JobStatusFilter, label: STATUS_LABEL[s], count: summary.byStatus[s] })),
-    { value: "pass", label: "Passed", count: summary.passed },
-    { value: "fail", label: "Failed", count: summary.failed },
+  const withoutFail = summary.total - summary.failed;
+  // Ascending (by applied date) is the default. Only "All" shows failed jobs.
+  const chips: { value: JobView; label: string; count: number }[] = [
+    { value: "", label: "Ascending", count: withoutFail },
+    { value: "desc", label: "Descending", count: withoutFail },
+    { value: "exam", label: "Exam date", count: summary.withExam },
+    { value: "nofail", label: "Without fail", count: withoutFail },
+    { value: "all", label: "All", count: summary.total },
   ];
 
   return (
@@ -206,30 +209,30 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
               className="h-10 rounded-xl text-muted-foreground"
               onClick={() => {
                 setQuery("");
-                go({ q: "", status: "", grade: "" });
+                go({ q: "", view: "", grade: "" });
               }}
             >
               <XIcon /> Clear filters
             </Button>
           )}
         </div>
-        <div role="tablist" aria-label="Filter by status" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
+        <div role="tablist" aria-label="Show jobs" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
           {chips.map((f) => (
             <button
-              key={f.value || "all"}
+              key={f.value || "asc"}
               type="button"
               role="tab"
-              aria-selected={filters.status === f.value}
-              onClick={() => go({ status: f.value })}
+              aria-selected={filters.view === f.value}
+              onClick={() => go({ view: f.value })}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                filters.status === f.value
+                filters.view === f.value
                   ? "border-primary bg-primary text-primary-foreground"
                   : "bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground",
               )}
             >
               {f.label}
-              <span className={cn("tabular-nums", filters.status === f.value ? "opacity-80" : "opacity-60")}>{f.count}</span>
+              <span className={cn("tabular-nums", filters.view === f.value ? "opacity-80" : "opacity-60")}>{f.count}</span>
             </button>
           ))}
         </div>

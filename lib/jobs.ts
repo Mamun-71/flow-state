@@ -1,9 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { JobApplication, JobResult, JobStatus } from "@/lib/database.types";
+import type { JobApplication, JobStatus } from "@/lib/database.types";
 import { readAll } from "@/lib/data";
-import { JOBS_PAGE_SIZE, compareJobs, daysUntil } from "@/lib/job-meta";
-import { JOB_GRADES, JOB_STATUSES } from "@/lib/validation";
+import { JOBS_PAGE_SIZE, JOB_VIEWS, daysUntil, sortJobs, type JobView } from "@/lib/job-meta";
+import { JOB_GRADES } from "@/lib/validation";
 
 /** Which SQL file still needs running: none, 004 (the table) or 006 (codes, exam dates). */
 export type JobsSetup = "ok" | "table" | "columns";
@@ -13,26 +13,26 @@ export type JobsSetup = "ok" | "table" | "columns";
 const isMissingTable = (code?: string) => code === "42P01" || code === "PGRST205";
 const isMissingColumn = (code?: string) => code === "42703" || code === "PGRST204";
 
-export type JobStatusFilter = JobStatus | JobResult | "";
+export type { JobView };
 export type JobFilters = {
   /** Text, or a code like "job#12", "#12" or "12". */
   q: string;
-  status: JobStatusFilter;
+  view: JobView;
   /** A grade 9–20, "none" for jobs without a grade, or "" for all. */
   grade: string;
   page: number;
 };
 
-const STATUS_FILTERS: readonly string[] = [...JOB_STATUSES, "pass", "fail"];
+const VIEWS: readonly string[] = JOB_VIEWS;
 
 export function parseJobFilters(sp: Record<string, string | string[] | undefined>): JobFilters {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const status = one(sp.status);
+  const view = one(sp.view);
   const grade = one(sp.grade);
   const page = Number(one(sp.page));
   return {
     q: one(sp.q).trim().slice(0, 100),
-    status: (STATUS_FILTERS.includes(status) ? status : "") as JobStatusFilter,
+    view: (VIEWS.includes(view) ? view : "") as JobView,
     grade: grade === "none" || JOB_GRADES.includes(Number(grade)) ? grade : "",
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
@@ -50,6 +50,8 @@ export type JobsSummary = {
   active: number;
   passed: number;
   failed: number;
+  /** Not failed and with an exam date (the "Exam date" view). */
+  withExam: number;
   byStatus: Record<JobStatus, number>;
   byGrade: Record<string, number>; // "9".."20" and "none"
 };
@@ -75,6 +77,7 @@ const emptySummary = (): JobsSummary => ({
   active: 0,
   passed: 0,
   failed: 0,
+  withExam: 0,
   byStatus: { preli: 0, written: 0, viva: 0, practical: 0, not_appeared: 0 },
   byGrade: {},
 });
@@ -102,8 +105,9 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
   /** The filtered query, built fresh for each batch of rows readAll fetches. */
   const matching = () => {
     let query = supabase.from("job_applications").select("*");
-    if (filters.status === "pass" || filters.status === "fail") query = query.eq("result", filters.status);
-    else if (filters.status) query = query.eq("status", filters.status);
+    // Every view but "All" leaves failed jobs out (a null result is still pending).
+    if (filters.view !== "all") query = query.or("result.is.null,result.eq.pass");
+    if (filters.view === "exam" && ready) query = query.not("exam_date", "is", null);
     if (filters.grade === "none") query = query.is("grade", null);
     else if (filters.grade) query = query.eq("grade", Number(filters.grade));
     if (code?.exact) query = query.eq("serial", code.serial);
@@ -113,17 +117,22 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
   };
 
   const from = (filters.page - 1) * JOBS_PAGE_SIZE;
-  const [matched, allRes, upcoming] = await Promise.all([
+  const [matched, allRes, upcoming, examRes] = await Promise.all([
     // Every matching job: the order (exam dates first, then earliest applied, failed last)
     // mixes several rules, so it's sorted here and then cut into pages.
     readAll<JobApplication>((a, b) => matching().order("id").range(a, b)),
     // Small columns of every job, for the tiles, pipeline and filter counts.
     supabase.from("job_applications").select("status, result, grade"),
     ready ? getUpcomingExams(today, 4) : Promise.resolve([]),
+    ready
+      ? supabase.from("job_applications").select("id", { count: "exact", head: true }).not("exam_date", "is", null).or("result.is.null,result.eq.pass")
+      : Promise.resolve({ count: 0, error: null }),
   ]);
   if (allRes.error) throw allRes.error;
+  if (examRes.error) throw examRes.error;
 
   const summary = emptySummary();
+  summary.withExam = examRes.count ?? 0;
   for (const j of allRes.data) {
     summary.total += 1;
     summary.byStatus[j.status] += 1;
@@ -136,16 +145,14 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
 
   const total = matched.length;
   // Past the last page this is empty; the caller redirects using the real count.
-  const jobs: JobApplication[] = matched
-    .map((j) => ({
-      ...j,
-      exam_date: j.exam_date ?? null,
-      circular_url: j.circular_url ?? null,
-      notes: j.notes ?? null,
-      serial: j.serial ?? 0,
-    }))
-    .sort((a, b) => compareJobs(a, b, today))
-    .slice(from, from + JOBS_PAGE_SIZE);
+  const shaped: JobApplication[] = matched.map((j) => ({
+    ...j,
+    exam_date: j.exam_date ?? null,
+    circular_url: j.circular_url ?? null,
+    notes: j.notes ?? null,
+    serial: j.serial ?? 0,
+  }));
+  const jobs = sortJobs(shaped, filters.view, today).slice(from, from + JOBS_PAGE_SIZE);
 
   return {
     jobs,

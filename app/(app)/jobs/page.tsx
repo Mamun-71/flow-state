@@ -14,7 +14,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   if (filters.page > data.pageCount) {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
-    if (filters.status) params.set("status", filters.status);
+    if (filters.view) params.set("view", filters.view);
     if (filters.grade) params.set("grade", filters.grade);
     if (data.pageCount > 1) params.set("page", String(data.pageCount));
     const qs = params.toString();
