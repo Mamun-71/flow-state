@@ -101,8 +101,8 @@ describe("sortJobs", () => {
   const jobs = [job("b", "2026-05-01", "2026-12-20"), job("a", "2026-03-01"), job("c", "2026-08-01", "2026-12-16")];
 
   it("orders by apply date either way, or exam dates first", () => {
-    expect(sortJobs(jobs, "", "2026-12-14").map((j) => j.id)).toEqual(["a", "b", "c"]);
-    expect(sortJobs(jobs, "desc", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
+    expect(sortJobs(jobs, "asc", "2026-12-14").map((j) => j.id)).toEqual(["a", "b", "c"]);
+    expect(sortJobs(jobs, "", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
     expect(sortJobs(jobs, "exam", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
   });
 });

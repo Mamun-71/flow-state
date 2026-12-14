@@ -113,10 +113,10 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
   const filtered = Boolean(filters.q || filters.view || filters.grade);
 
   const withoutFail = summary.total - summary.failed;
-  // Ascending (by applied date) is the default. Only "All" shows failed jobs.
+  // Descending (latest applied first) is the default. Only "All" shows failed jobs.
   const chips: { value: JobView; label: string; count: number }[] = [
-    { value: "", label: "Ascending", count: withoutFail },
-    { value: "desc", label: "Descending", count: withoutFail },
+    { value: "asc", label: "Ascending", count: withoutFail },
+    { value: "", label: "Descending", count: withoutFail },
     { value: "exam", label: "Exam date", count: summary.withExam },
     { value: "nofail", label: "Without fail", count: withoutFail },
     { value: "all", label: "All", count: summary.total },
@@ -219,7 +219,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
         <div role="tablist" aria-label="Show jobs" className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
           {chips.map((f) => (
             <button
-              key={f.value || "asc"}
+              key={f.value || "desc"}
               type="button"
               role="tab"
               aria-selected={filters.view === f.value}
