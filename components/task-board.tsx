@@ -61,12 +61,15 @@ export function TaskBoard({
   tasks: serverTasks,
   carriedOver: serverCarried,
   categories,
+  now,
 }: {
   date: string;
   today: string;
   tasks: TaskView[];
   carriedOver: TaskView[];
   categories: CategoryWithSubs[];
+  /** The "In progress" card, shown next to Carried over so the board stays in view. */
+  now?: React.ReactNode;
 }) {
   const [all, change] = useOptimistic(useMemo(() => [...serverTasks, ...serverCarried], [serverTasks, serverCarried]), applyChange);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -228,7 +231,23 @@ export function TaskBoard({
   const openAdd = () => setDialog({ mode: "add" });
 
   return (
-    <div className="mt-8 grid gap-6">
+    <div className={cn("grid gap-6", now ? "mt-4" : "mt-8")}>
+      {(now || carried.length > 0) && (
+        <div className={cn("grid items-start gap-4 [&>*]:min-w-0", now && carried.length > 0 && "lg:grid-cols-2")}>
+          {now}
+          {carried.length > 0 && (
+            <CarriedOver
+              tasks={carried}
+              compact={Boolean(now)}
+              actions={{ ...actions, onMoveToToday: (task) => moveToToday([task.id]) }}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onMoveAll={() => moveToToday(carried.map((t) => t.id))}
+            />
+          )}
+        </div>
+      )}
+
       <div className="flex items-center gap-3">
         <div className="min-w-0">
           <h2 className="font-heading text-lg font-semibold tracking-tight">Tasks</h2>
@@ -244,16 +263,6 @@ export function TaskBoard({
           <kbd className="ml-1 hidden rounded-md bg-primary-foreground/15 px-1.5 py-0.5 font-sans text-[11px] md:inline">N</kbd>
         </Button>
       </div>
-
-      {carried.length > 0 && (
-        <CarriedOver
-          tasks={carried}
-          actions={{ ...actions, onMoveToToday: (task) => moveToToday([task.id]) }}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onMoveAll={() => moveToToday(carried.map((t) => t.id))}
-        />
-      )}
 
       {isEmpty ? (
         <EmptyState date={date} today={today} onAdd={openAdd} />
@@ -376,12 +385,15 @@ function BoardColumn({
 
 function CarriedOver({
   tasks,
+  compact = false,
   actions,
   selectedId,
   onSelect,
   onMoveAll,
 }: {
   tasks: TaskView[];
+  /** Half width, next to In progress: one column, and a long list scrolls. */
+  compact?: boolean;
   actions: CardActions;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -402,7 +414,7 @@ function CarriedOver({
         </Button>
       </div>
       <CollapsibleContent>
-        <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+        <div className={cn("mt-3 grid gap-2.5", compact ? "md:grid-cols-2 lg:max-h-[17rem] lg:grid-cols-1 lg:overflow-y-auto lg:p-0.5" : "md:grid-cols-2 lg:grid-cols-3")}>
           {tasks.map((task) => (
             <TaskCard
               key={task.id}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DayHeader } from "@/components/day-header";
+import { NowCard } from "@/components/now-card";
 import { PrepPulse } from "@/components/prep-pulse";
 import { ReviewPrompt } from "@/components/review-prompt";
 import { TaskBoard } from "@/components/task-board";
@@ -29,10 +30,19 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         trackedSeconds={board.trackedSeconds}
       />
       {isToday && <ReviewPrompt today={today} />}
-      {pulse && (
-        <PrepPulse
-          pulse={pulse}
-          nowTasks={[...board.tasks, ...board.carriedOver]
+      {pulse && <PrepPulse pulse={pulse} />}
+      <TaskBoard
+        key={date}
+        date={date}
+        today={today}
+        tasks={board.tasks}
+        carriedOver={board.carriedOver}
+        categories={categories}
+        now={
+          pulse && (
+            <section aria-label="Now" className="grid">
+              <NowCard
+                tasks={[...board.tasks, ...board.carriedOver]
             .filter((t) => t.status === "in_progress")
             .map((t) => ({
               id: t.id,
@@ -45,10 +55,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
               lastWorked: t.sessions.reduce((m, s) => Math.max(m, Date.parse(s.ended_at ?? s.started_at)), 0),
             }))
             // The most recently paused first; the card shows 3.
-            .sort((a, b) => b.lastWorked - a.lastWorked)}
-        />
-      )}
-      <TaskBoard key={date} date={date} today={today} tasks={board.tasks} carriedOver={board.carriedOver} categories={categories} />
+                  .sort((a, b) => b.lastWorked - a.lastWorked)}
+              />
+            </section>
+          )
+        }
+      />
     </>
   );
 }
