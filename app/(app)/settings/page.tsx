@@ -15,7 +15,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SESSION_MAX_AGE_DAYS, sessionDaysLeft } from "@/lib/auth-config";
 import { TZ, formatDate, todayStr } from "@/lib/dates";
 import { cookies } from "next/headers";
-import { LAST_BACKUP_COOKIE, backupDue } from "@/lib/backup-rules";
+import { BACKUP_SNOOZE_COOKIE, LAST_BACKUP_COOKIE, backupDue } from "@/lib/backup-rules";
+import { BackupReminder } from "@/components/backup-reminder";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -27,7 +28,7 @@ export default async function SettingsPage() {
   const daysLeft = sessionDaysLeft(claims);
   const [profile, steps, cookieStore] = await Promise.all([getCurrentProfile(), getDbSteps(), cookies()]);
   const lastBackup = cookieStore.get(LAST_BACKUP_COOKIE)?.value;
-  const backup = backupDue(lastBackup, undefined, todayStr());
+  const backup = backupDue(lastBackup, cookieStore.get(BACKUP_SNOOZE_COOKIE)?.value, todayStr());
   const pendingSteps = steps.filter((st) => st.state === "missing").length;
 
   return (
@@ -49,6 +50,8 @@ export default async function SettingsPage() {
           <ShieldCheckIcon className="size-5 text-primary" aria-hidden="true" />
         </Link>
       )}
+
+      {backup.due && <BackupReminder daysSince={backup.daysSince} today={todayStr()} />}
 
       {pendingSteps > 0 && (
         <a
@@ -76,7 +79,7 @@ export default async function SettingsPage() {
         <ThemePicker />
       </Section>
 
-      <Section title="Backup" description="Download everything you've saved, in every module, or bring back items from an earlier backup.">
+      <Section id="backup" title="Backup" description="Download everything you've saved, in every module, or bring back items from an earlier backup.">
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <a href="/api/export?format=json" className={cn(buttonVariants(), "h-9 w-fit")} download>

@@ -587,7 +587,7 @@ function NoteEditor({
 }
 
 /** The note's emotion: one button showing it, which opens every emotion in four groups. */
-function EmotionPicker({ value, allEmotions, onChange }: { value: Emotion | null; allEmotions: boolean; onChange: (e: Emotion | null) => void }) {
+export function EmotionPicker({ value, allEmotions, onChange }: { value: Emotion | null; allEmotions: boolean; onChange: (e: Emotion | null) => void }) {
   const [open, setOpen] = useState(false);
   const current = emotionOf({ emotion: value });
   const choices = allEmotions ? EMOTIONS : EMOTIONS.filter((e) => FIRST_EMOTIONS.has(e.value));

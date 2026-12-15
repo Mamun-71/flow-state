@@ -367,11 +367,11 @@ export function UpcomingExams({ exams, className, action, stacked }: { exams: Up
           No exam dates yet. Edit a job and set <span className="font-medium text-foreground">Next exam date</span> to get a countdown here.
         </p>
       ) : (
-        <ol className={cn("mt-4 grid gap-2.5", !stacked && "sm:grid-cols-2")}>
+        <ol className={cn("mt-4 grid grid-cols-1 gap-2.5", !stacked && "sm:grid-cols-2")}>
           {exams.map((j) => {
             const tone = URGENCY_CLASS[urgencyOf(j.daysLeft)];
             return (
-              <li key={j.id} className="flex items-center gap-3 rounded-2xl border p-3">
+              <li key={j.id} className="flex min-w-0 items-center gap-3 rounded-2xl border p-3">
                 <div className={cn("flex w-14 shrink-0 flex-col items-center rounded-xl py-1.5", tone.chip)}>
                   {j.daysLeft === 0 ? (
                     <span className="text-sm font-bold">Today</span>
