@@ -13,7 +13,9 @@ import { getCurrentProfile } from "@/lib/data";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { SESSION_MAX_AGE_DAYS, sessionDaysLeft } from "@/lib/auth-config";
-import { TZ } from "@/lib/dates";
+import { TZ, formatDate, todayStr } from "@/lib/dates";
+import { cookies } from "next/headers";
+import { LAST_BACKUP_COOKIE, backupDue } from "@/lib/backup-rules";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -23,7 +25,9 @@ export default async function SettingsPage() {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const daysLeft = sessionDaysLeft(claims);
-  const [profile, steps] = await Promise.all([getCurrentProfile(), getDbSteps()]);
+  const [profile, steps, cookieStore] = await Promise.all([getCurrentProfile(), getDbSteps(), cookies()]);
+  const lastBackup = cookieStore.get(LAST_BACKUP_COOKIE)?.value;
+  const backup = backupDue(lastBackup, undefined, todayStr());
   const pendingSteps = steps.filter((st) => st.state === "missing").length;
 
   return (
@@ -74,9 +78,16 @@ export default async function SettingsPage() {
 
       <Section title="Backup" description="Download everything you've saved, in every module, or bring back items from an earlier backup.">
         <div className="grid gap-3">
-          <a href="/api/export?format=json" className={cn(buttonVariants(), "h-9 w-fit")} download>
-            <DownloadIcon /> Full backup (JSON)
-          </a>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <a href="/api/export?format=json" className={cn(buttonVariants(), "h-9 w-fit")} download>
+              <DownloadIcon /> Full backup (JSON)
+            </a>
+            <p className={cn("text-xs", backup.due ? "font-medium text-status-over" : "text-muted-foreground")}>
+              {backup.daysSince === null
+                ? "No full backup on this device yet."
+                : `Last full backup on this device: ${formatDate(lastBackup!, "d MMM yyyy")}${backup.daysSince === 0 ? " (today)" : `, ${backup.daysSince} ${backup.daysSince === 1 ? "day" : "days"} ago`}.`}
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2" aria-label="Spreadsheets (CSV)">
             {[
               ["tasks", "Tasks"],

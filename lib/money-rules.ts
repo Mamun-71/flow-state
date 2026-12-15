@@ -67,3 +67,36 @@ export function shiftMonth(month: string, n: number): string {
 export function isMonthStr(v: unknown): v is string {
   return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 }
+
+export type MoneySummary = {
+  income: number;
+  /** Expenses plus transfer fees. */
+  spending: number;
+  net: number;
+  /** Spending by category, largest first. */
+  topSpending: { id: string | null; name: string; color: string | null; poisha: number }[];
+};
+
+/** Totals for any set of entries: income, spending (with fees) and the biggest spending categories. */
+export function summarizeMoney(
+  entries: { kind: string; amount_poisha: number; fee_poisha: number; category_id: string | null }[],
+  categories: { id: string; name: string; color: string | null }[],
+  top = 3,
+): MoneySummary {
+  let income = 0;
+  let spending = 0;
+  const perCat = new Map<string | null, number>();
+  for (const e of entries) {
+    if (e.kind === "income") income += e.amount_poisha;
+    else if (e.kind === "expense") {
+      spending += e.amount_poisha;
+      perCat.set(e.category_id, (perCat.get(e.category_id) ?? 0) + e.amount_poisha);
+    } else spending += e.fee_poisha;
+  }
+  const meta = new Map(categories.map((c) => [c.id, c]));
+  const topSpending = [...perCat]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, top)
+    .map(([id, poisha]) => ({ id, name: (id && meta.get(id)?.name) || "Uncategorized", color: (id && meta.get(id)?.color) || null, poisha }));
+  return { income, spending, net: income - spending, topSpending };
+}

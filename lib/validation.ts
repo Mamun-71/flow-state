@@ -100,6 +100,11 @@ export const jobSchema = z.object({
     .max(40, "Up to 40 characters")
     .optional()
     .transform((v) => (v ? v : null)),
+  /** Study category for the exam (013_job_prep_category.sql). Optional. */
+  prepCategoryId: z
+    .union([z.uuid(), z.literal("")])
+    .optional()
+    .transform((v) => (v ? v : null)),
   grade: z
     .string()
     .refine((v) => v === "" || JOB_GRADES.includes(Number(v)), "Pick a grade from 9 to 20")

@@ -38,7 +38,10 @@ export function ReviewView({ review, today }: { review: WeeklyReview; today: str
         title={weekLabel(week.start, week.end)}
         description="Friday to Thursday, across every module"
         actions={
-          <nav aria-label="Week" className="flex items-center gap-1.5">
+          <nav aria-label="Week" className="flex flex-wrap items-center gap-1.5">
+            <Link href="/review/year" className={cn(buttonVariants({ variant: "ghost" }), "h-10 rounded-xl px-3")}>
+              {today.slice(0, 4)} in review
+            </Link>
             <Link href={`/review?week=${week.prevStart}`} className={navBtn} aria-label="Previous week">
               <ChevronLeftIcon />
             </Link>

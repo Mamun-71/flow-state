@@ -53,6 +53,7 @@ import type { JobFilters, JobView, JobsPage, UpcomingExam } from "@/lib/jobs";
 import { Textarea } from "@/components/ui/textarea";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
+import { formatMinutes } from "@/lib/time";
 
 const STATUS_LABEL = JOB_STATUS_LABEL;
 const STAGES = JOB_STAGES;
@@ -263,7 +264,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
 
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className="max-h-[calc(100dvh-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
-          {dialog && <JobForm key={dialog.job?.id ?? "new"} job={dialog.job} postNoReady={data.postNoReady} onDone={() => setDialog(null)} />}
+          {dialog && <JobForm key={dialog.job?.id ?? "new"} job={dialog.job} postNoReady={data.postNoReady} prepCategories={data.prepCategories ?? []} onDone={() => setDialog(null)} />}
         </DialogContent>
       </Dialog>
 
@@ -392,6 +393,19 @@ export function UpcomingExams({ exams, className, action, stacked }: { exams: Up
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {STATUS_LABEL[j.status]} on {formatDate(j.exam_date!, "EEE, d MMM yyyy")}
                   </p>
+                  {j.prep && (
+                    <p className="mt-1 flex items-center gap-1.5 text-xs">
+                      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: j.prep.color ?? "var(--primary)" }} aria-hidden="true" />
+                      <span className="truncate">
+                        <span className="font-medium">{j.prep.name}</span>
+                        <span className="text-muted-foreground">: </span>
+                        <span className={cn("font-medium tabular-nums", j.prep.weekSeconds === 0 && "text-destructive")}>
+                          {j.prep.weekSeconds >= 60 ? formatMinutes(Math.round(j.prep.weekSeconds / 60)) : "nothing"}
+                        </span>
+                        <span className="text-muted-foreground"> studied this week</span>
+                      </span>
+                    </p>
+                  )}
                 </div>
               </li>
             );
@@ -616,7 +630,17 @@ function EmptyState({ hasJobs, onAdd, disabled }: { hasJobs: boolean; onAdd: () 
   );
 }
 
-function JobForm({ job, postNoReady, onDone }: { job: JobApplication | undefined; postNoReady: boolean; onDone: () => void }) {
+function JobForm({
+  job,
+  postNoReady,
+  prepCategories,
+  onDone,
+}: {
+  job: JobApplication | undefined;
+  postNoReady: boolean;
+  prepCategories: JobsPage["prepCategories"];
+  onDone: () => void;
+}) {
   const isEdit = Boolean(job);
   const [pending, startTransition] = useTransition();
   const { register, handleSubmit, control, formState, setError, getValues } = useForm<JobFormInput, unknown, JobFormValues>({
@@ -626,6 +650,7 @@ function JobForm({ job, postNoReady, onDone }: { job: JobApplication | undefined
       organization: job?.organization ?? "",
       postName: job?.post_name ?? "",
       postNo: job?.post_no ?? "",
+      prepCategoryId: job?.prep_category_id ?? "",
       grade: job?.grade ? String(job.grade) : "",
       applyDate: job?.apply_date ?? todayStr(),
       status: job?.status ?? "preli",
@@ -810,6 +835,20 @@ function JobForm({ job, postNoReady, onDone }: { job: JobApplication | undefined
             <p className="text-xs text-muted-foreground">Dates change: keep the official notice one tap away.</p>
             <FieldError message={errors.circularUrl?.message} />
           </div>
+          {prepCategories.length > 0 && (
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="job-prep">Study category for this exam</Label>
+              <NativeSelect id="job-prep" {...register("prepCategoryId")}>
+                <option value="">None</option>
+                {prepCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">Today then shows this week&apos;s study time for it next to the countdown.</p>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-1.5">

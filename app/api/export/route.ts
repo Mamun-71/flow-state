@@ -4,7 +4,7 @@ import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
 import { dayOf, todayStr } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
-import { BACKUP_TABLES, type BackupTable } from "@/lib/backup-rules";
+import { BACKUP_TABLES, LAST_BACKUP_COOKIE, type BackupTable } from "@/lib/backup-rules";
 
 type Row = Record<string, unknown> & { id: string };
 type PageResult = PromiseLike<{ data: Row[] | null; error: { code?: string; message: string } | null }>;
@@ -77,13 +77,16 @@ export async function GET(request: NextRequest) {
   if (format === "json") {
     const counts = Object.fromEntries(TABLES.map((t) => [t, rowsOf(t).length]));
     const body = JSON.stringify({ app: "DaybookLife", version: 2, exported_at: new Date().toISOString(), counts, ...Object.fromEntries(TABLES.map((t) => [t, rowsOf(t)])) }, null, 2);
-    return new NextResponse(body, {
+    const res = new NextResponse(body, {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="daybooklife-backup-${stamp}.json"`,
         "Cache-Control": "no-store",
       },
     });
+    // Remember the day of the last full backup on this device, for the reminder.
+    res.cookies.set(LAST_BACKUP_COOKIE, stamp, { path: "/", maxAge: 400 * 86400, sameSite: "lax", httpOnly: true, secure: request.nextUrl.protocol === "https:" });
+    return res;
   }
 
   const nameOf = (t: Table) => new Map(rowsOf(t).map((r) => [r.id, str(r.name)]));

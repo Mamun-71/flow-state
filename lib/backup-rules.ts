@@ -124,3 +124,18 @@ function upgradeHabitLog(l: Record<string, unknown>) {
     l.detail = { done: Array.from({ length: Math.min(12, Number(l.value)) }, (_, i) => i) };
   }
 }
+
+/** Cookies: the day of the last full backup on this device, and a "remind me later" until a day. */
+export const LAST_BACKUP_COOKIE = "last_backup";
+export const BACKUP_SNOOZE_COOKIE = "backup_snooze";
+/** Remind after this many days without a full backup. */
+export const BACKUP_EVERY_DAYS = 30;
+
+const isDay = (v: string | undefined): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** Whether to show the backup reminder, and how many days it has been (null = never on this device). */
+export function backupDue(last: string | undefined, snoozedUntil: string | undefined, today: string): { due: boolean; daysSince: number | null } {
+  const daysSince = isDay(last) ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / 86_400_000) : null;
+  const snoozed = isDay(snoozedUntil) && snoozedUntil > today;
+  return { due: !snoozed && (daysSince === null || daysSince >= BACKUP_EVERY_DAYS), daysSince };
+}

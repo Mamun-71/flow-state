@@ -4,6 +4,7 @@ import type { JobApplication, JobStatus } from "@/lib/database.types";
 import { readAll } from "@/lib/data";
 import { JOBS_PAGE_SIZE, JOB_VIEWS, daysUntil, jobStats, sortJobs, type JobStatRow, type JobStats, type JobView } from "@/lib/job-meta";
 import { JOB_GRADES } from "@/lib/validation";
+import { dayStart, weekStart } from "@/lib/dates";
 
 /** Which SQL file still needs running: none, 004 (the table) or 006 (codes, exam dates). */
 export type JobsSetup = "ok" | "table" | "columns";
@@ -59,6 +60,8 @@ export type JobsSummary = {
 export type UpcomingExam = Pick<JobApplication, "id" | "title" | "organization" | "post_name" | "status" | "exam_date"> & {
   serial: number | null;
   daysLeft: number;
+  /** The study category linked to the exam, with its time this week (Friday to now). */
+  prep?: { name: string; color: string | null; weekSeconds: number } | null;
 };
 
 export type JobsPage = {
@@ -70,6 +73,8 @@ export type JobsPage = {
   setup: JobsSetup;
   /** The Post No. column exists (011_job_post_no_emotions.sql). */
   postNoReady: boolean;
+  /** Study categories to link an exam to; empty until 013_job_prep_category.sql is run. */
+  prepCategories: { id: string; name: string; color: string | null }[];
   summary: JobsSummary;
   upcoming: UpcomingExam[];
 };
@@ -91,12 +96,14 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
   // Is everything set up? (Table from 004; serial and exam date from 005/006.)
   const probe = await supabase.from("job_applications").select("serial, exam_date").limit(1);
   if (probe.error && isMissingTable(probe.error.code)) {
-    return { jobs: [], total: 0, page: 1, pageCount: 1, setup: "table", postNoReady: false, summary: emptySummary(), upcoming: [] };
+    return { jobs: [], total: 0, page: 1, pageCount: 1, setup: "table", postNoReady: false, prepCategories: [], summary: emptySummary(), upcoming: [] };
   }
   if (probe.error && !isMissingColumn(probe.error.code)) throw probe.error;
   const setup: JobsSetup = probe.error ? "columns" : "ok";
   const ready = setup === "ok";
   const postNoReady = ready && !(await supabase.from("job_applications").select("post_no").limit(1)).error;
+  const prepReady = ready && !(await supabase.from("job_applications").select("prep_category_id").limit(1)).error;
+  const prepCategories = prepReady ? ((await supabase.from("categories").select("id, name, color").order("name")).data ?? []) : [];
 
   // ── The page ──────────────────────────────────────────────
   const code = filters.q && ready ? parseCode(filters.q) : null;
@@ -165,6 +172,7 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
     pageCount: Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE)),
     setup,
     postNoReady,
+    prepCategories,
     summary,
     upcoming,
   };
@@ -173,18 +181,55 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
 /** Exams from today on, for applications still waiting on a result. Empty if Jobs isn't set up. */
 export async function getUpcomingExams(today: string, limit = 3): Promise<UpcomingExam[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("job_applications")
-    .select("id, serial, title, organization, post_name, status, exam_date")
-    .gte("exam_date", today)
-    .is("result", null)
-    .order("exam_date")
-    .limit(limit);
+  const base = "id, serial, title, organization, post_name, status, exam_date";
+  const query = (columns: string) =>
+    supabase.from("job_applications").select(columns).gte("exam_date", today).is("result", null).order("exam_date").limit(limit).overrideTypes<ExamRow[], { merge: false }>();
+  // With the linked study category (013); without it if that step isn't run yet.
+  let { data, error } = await query(`${base}, prep:categories(id, name, color)`);
+  if (error && (isMissingColumn(error.code) || error.code === "PGRST200")) ({ data, error } = await query(base));
   if (error) {
     if (isMissingTable(error.code) || isMissingColumn(error.code)) return [];
     throw error;
   }
-  return data.map((j) => ({ ...j, serial: j.serial ?? null, daysLeft: daysUntil(j.exam_date!, today) }));
+  const rows = data ?? [];
+  const linked = [...new Set(rows.flatMap((j) => (j.prep ? [j.prep.id] : [])))];
+  const week = linked.length ? await secondsByCategorySince(weekStart(today), linked) : new Map<string, number>();
+  return rows.map(({ prep, ...j }) => ({
+    ...j,
+    serial: j.serial ?? null,
+    daysLeft: daysUntil(j.exam_date!, today),
+    prep: prep ? { name: prep.name, color: prep.color, weekSeconds: Math.round(week.get(prep.id) ?? 0) } : null,
+  }));
+}
+
+type ExamRow = Pick<JobApplication, "id" | "title" | "organization" | "post_name" | "status" | "exam_date"> & {
+  serial: number | null;
+  prep?: { id: string; name: string; color: string | null } | null;
+};
+
+/** Seconds studied per category from the start of `fromDay` until now, for the given categories. */
+async function secondsByCategorySince(fromDay: string, categoryIds: string[]): Promise<Map<string, number>> {
+  const supabase = await createClient();
+  const start = dayStart(fromDay);
+  const now = new Date();
+  const rows = await readAll<{ started_at: string; ended_at: string | null; tasks: { category_id: string } | null }>((a, b) =>
+    supabase
+      .from("time_sessions")
+      .select("started_at, ended_at, tasks!inner(category_id)")
+      .in("tasks.category_id", categoryIds)
+      .or(`ended_at.is.null,ended_at.gt.${start.toISOString()}`)
+      .order("started_at")
+      .range(a, b)
+      .overrideTypes<{ started_at: string; ended_at: string | null; tasks: { category_id: string } | null }[], { merge: false }>(),
+  );
+  const out = new Map<string, number>();
+  for (const s of rows) {
+    if (!s.tasks) continue;
+    const from = Math.max(Date.parse(s.started_at), start.getTime());
+    const to = s.ended_at ? Date.parse(s.ended_at) : now.getTime();
+    if (to > from) out.set(s.tasks.category_id, (out.get(s.tasks.category_id) ?? 0) + (to - from) / 1000);
+  }
+  return out;
 }
 
 /** Every application's small columns, for the Stats tab. Null if Jobs isn't set up. */

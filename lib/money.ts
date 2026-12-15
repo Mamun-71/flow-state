@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/data";
 import { missingTable } from "@/lib/modules-data";
 import { addDays, diffDays } from "@/lib/dates";
-import { monthBounds, shiftMonth } from "@/lib/money-rules";
+import { monthBounds, shiftMonth, summarizeMoney, type MoneySummary } from "@/lib/money-rules";
 import type { MoneyAccount, MoneyBudget, MoneyCategory, MoneyEntry, MoneyRecurring } from "@/lib/database.types";
 import { dueDates } from "@/lib/repeat-rules";
 
@@ -200,4 +200,32 @@ export async function catchUpRecurring(supabase: Client, today: string): Promise
     t.next_day = next;
   }
   return templates.sort((a, b) => a.next_day.localeCompare(b.next_day));
+}
+
+export type MonthMoney = { month: string; summary: MoneySummary; previousSpending: number };
+
+/** A month's money in short, with the month before's spending to compare. Null if Money isn't set up or the month is empty. */
+export async function getMonthMoney(month: string): Promise<MonthMoney | null> {
+  const supabase = await createClient();
+  const prev = monthBounds(shiftMonth(month, -1));
+  const { next } = monthBounds(month);
+  type Row = Pick<MoneyEntry, "kind" | "amount_poisha" | "fee_poisha" | "category_id" | "day">;
+  let entries: Row[];
+  try {
+    entries = await readAll<Row>((a, b) =>
+      supabase.from("money_entries").select("kind, amount_poisha, fee_poisha, category_id, day").gte("day", prev.first).lt("day", next).order("id").range(a, b),
+    );
+  } catch {
+    return null; // Money not set up (or unreadable): show nothing
+  }
+  const categoriesRes = await supabase.from("money_categories").select("id, name, color");
+  if (categoriesRes.error) return null;
+  const inMonth = entries.filter((e) => e.day >= `${month}-01`);
+  if (inMonth.length === 0) return null;
+  const before = entries.filter((e) => e.day < `${month}-01`);
+  return {
+    month,
+    summary: summarizeMoney(inMonth, categoriesRes.data),
+    previousSpending: summarizeMoney(before, categoriesRes.data).spending,
+  };
 }

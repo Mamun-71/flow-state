@@ -407,6 +407,8 @@ export type Database = {
           post_name: string;
           /** Post number from the circular (011_job_post_no_emotions.sql). */
           post_no?: string | null;
+          /** Study category for the exam (013_job_prep_category.sql). */
+          prep_category_id?: string | null;
           grade: number | null;
           apply_date: string;
           status: JobStatus;
@@ -426,6 +428,8 @@ export type Database = {
           organization: string;
           post_name: string;
           post_no?: string | null;
+          /** Study category for the exam (013_job_prep_category.sql). */
+          prep_category_id?: string | null;
           grade?: number | null;
           apply_date: string;
           status?: JobStatus;
