@@ -61,3 +61,22 @@ export async function updateDisplayName(name: string): Promise<ActionResult> {
   refresh();
   return { ok: true };
 }
+
+/** Goals the picker offers, in minutes (null = no goal). */
+const GOAL_MINUTES = z.number().int().min(15).max(1440).nullable();
+
+/** Any user: set or clear their daily study goal. */
+export async function updateStudyGoal(minutes: number | null): Promise<ActionResult> {
+  const parsed = GOAL_MINUTES.safeParse(minutes);
+  if (!parsed.success) return fail("Pick a goal from 15 minutes to 24 hours.");
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("profiles").update({ study_goal_minutes: parsed.data }).eq("id", userId);
+  if (error) {
+    if (error.code === "PGRST204" || error.code === "42703" || error.code === "42501") {
+      return fail("To set a goal, run supabase/012_study_goal.sql in Supabase once.");
+    }
+    return fromDbError(error, "Couldn't save your goal.");
+  }
+  refresh();
+  return { ok: true };
+}

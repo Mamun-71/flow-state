@@ -4,6 +4,8 @@ import { DownloadIcon, KeyRoundIcon, LogOutIcon, ShieldCheckIcon } from "lucide-
 import { signOut } from "@/actions/auth";
 import { ThemePicker } from "@/components/theme-picker";
 import { RestoreBackup } from "@/components/restore-backup";
+import { DbStepsList } from "@/components/db-steps-list";
+import { getDbSteps } from "@/lib/db-steps";
 import { ProfileForm } from "@/components/profile-form";
 import { PageHeader } from "@/components/page-header";
 import { SettingsIcon, UsersIcon } from "@/components/icons";
@@ -21,7 +23,8 @@ export default async function SettingsPage() {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const daysLeft = sessionDaysLeft(claims);
-  const profile = await getCurrentProfile();
+  const [profile, steps] = await Promise.all([getCurrentProfile(), getDbSteps()]);
+  const pendingSteps = steps.filter((st) => st.state === "missing").length;
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -41,6 +44,20 @@ export default async function SettingsPage() {
           </span>
           <ShieldCheckIcon className="size-5 text-primary" aria-hidden="true" />
         </Link>
+      )}
+
+      {pendingSteps > 0 && (
+        <a
+          href="#database"
+          className="flex items-center gap-3 rounded-2xl border border-status-over/40 bg-status-over/10 p-4 text-sm outline-none transition-colors hover:bg-status-over/15 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="flex-1">
+            <span className="block font-medium">
+              {pendingSteps} database {pendingSteps === 1 ? "step" : "steps"} still to run
+            </span>
+            <span className="block text-muted-foreground">Some features stay hidden until then. See which ones below.</span>
+          </span>
+        </a>
       )}
 
       <div className="divide-y overflow-hidden rounded-3xl border bg-card">
@@ -79,6 +96,10 @@ export default async function SettingsPage() {
             <RestoreBackup />
           </div>
         </div>
+      </Section>
+
+      <Section id="database" title="Database" description="The one-time steps in the supabase folder, and which have been run.">
+        <DbStepsList steps={steps} />
       </Section>
 
       <Section title="Account">
@@ -123,9 +144,9 @@ export default async function SettingsPage() {
   );
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ id, title, description, children }: { id?: string; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-4 p-5 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:p-6">
+    <section id={id} aria-label={title} className="scroll-mt-20 grid gap-4 p-5 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:p-6">
       <div>
         <h2 className="font-heading text-lg font-semibold tracking-tight">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

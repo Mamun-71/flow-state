@@ -352,6 +352,8 @@ export type Database = {
           email: string;
           display_name: string | null;
           role: UserRole;
+          /** Daily study goal; needs supabase/012_study_goal.sql. */
+          study_goal_minutes?: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -363,7 +365,7 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
         };
-        Update: { display_name?: string | null };
+        Update: { display_name?: string | null; study_goal_minutes?: number | null };
         Relationships: [];
       };
       time_sessions: {

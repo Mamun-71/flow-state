@@ -149,3 +149,34 @@ export function habitStats(
 
   return { current: run, best, keptDays, scheduledDays, recent, week, restUsedThisMonth };
 }
+
+export type UnitTally = { name: string; done: number; possible: number };
+
+/**
+ * For a "Do by unit" habit: how often each unit was done over the last `window` days.
+ * Counts scheduled days since the habit began, but not rest days or days still open
+ * (inside the edit window with nothing marked). Most missed first.
+ */
+export function unitTally(
+  units: string[],
+  days: number,
+  logs: Record<string, { status: HabitStatus; detail?: unknown } | undefined>,
+  today: string,
+  createdDay: string,
+  window = 30,
+): UnitTally[] {
+  const tally = units.map((name) => ({ name, done: 0, possible: 0 }));
+  for (let i = window - 1; i >= 0; i--) {
+    const day = addDays(today, -i);
+    if (day < createdDay || !isScheduled(days, day)) continue;
+    const log = logs[day];
+    if (log?.status === "rest") continue;
+    if (!log && canEditDay(day, today)) continue;
+    const done = new Set(doneUnits(log?.detail as UnitDetail | null | undefined, units.length));
+    tally.forEach((t, u) => {
+      t.possible += 1;
+      if (done.has(u)) t.done += 1;
+    });
+  }
+  return tally.sort((a, b) => a.done / (a.possible || 1) - b.done / (b.possible || 1));
+}

@@ -5,6 +5,7 @@ import { StatsIcon } from "@/components/icons";
 import { StatsView } from "@/components/stats-view";
 import { getStats } from "@/lib/stats";
 import { formatDate, parseCalendarYear, parsePeriod, todayStr } from "@/lib/dates";
+import { getStudyGoal } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Statistics" };
 
@@ -14,7 +15,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
   const today = todayStr();
   // A picked year stays in the address; no year means the current one.
   const year = parseCalendarYear(yearParam, today);
-  const stats = await getStats(period, year);
+  const [stats, goal] = await Promise.all([getStats(period, year), getStudyGoal()]);
 
   return (
     <div className="grid gap-6">
@@ -25,7 +26,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
         actions={<PeriodPicker value={period} year={year} />}
       />
 
-      <StatsView stats={stats} today={today} pickedYear={year} />
+      <StatsView stats={stats} today={today} pickedYear={year} goal={goal} />
     </div>
   );
 }

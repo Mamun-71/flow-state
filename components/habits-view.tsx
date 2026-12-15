@@ -11,8 +11,8 @@ import { HabitQuickAdd } from "@/components/habit-quick-add";
 import { FlameIcon, HabitsIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { EDIT_WINDOW_DAYS, EVERY_DAY, HABIT_KINDS, daysLabel, isScheduled } from "@/lib/habit-rules";
-import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
+import { EDIT_WINDOW_DAYS, EVERY_DAY, HABIT_KINDS, daysLabel, isScheduled, unitTally } from "@/lib/habit-rules";
+import { addDays, dayOf, formatDate, formatDayLabel } from "@/lib/dates";
 import type { HabitView } from "@/lib/habits";
 import type { Habit, HabitKind } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
@@ -205,6 +205,45 @@ export function HabitsView({ active, archived, day, today }: { active: HabitView
   );
 }
 
+/** Each unit over the last 30 days, the most missed first. */
+function UnitBreakdown({ habit }: { habit: HabitView }) {
+  const today = habit.stats.recent.at(-1)?.day ?? "";
+  const tally = unitTally(habit.units ?? [], habit.days, habit.logs, today, dayOf(habit.created_at));
+  if (tally.every((t) => t.possible === 0)) return null;
+  return (
+    <details className="group mt-3 rounded-2xl border px-3 py-2">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm marker:content-none">
+        <span>
+          <span className="text-muted-foreground">Most missed: </span>
+          <span className="font-medium">{tally[0].name}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {" "}
+            ({tally[0].done} of {tally[0].possible})
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground group-open:hidden">Each one</span>
+      </summary>
+      <ul className="mt-2 grid gap-2 pb-1" aria-label="Last 30 days, each one">
+        {tally.map((t) => {
+          const share = t.possible ? t.done / t.possible : 0;
+          return (
+            <li key={t.name} className="grid grid-cols-[minmax(0,6rem)_1fr_auto] items-center gap-2 text-xs">
+              <span className="truncate">{t.name}</span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <span className={cn("block h-full rounded-full", share >= 0.9 ? "bg-emerald-500" : share >= 0.6 ? "bg-status-over" : "bg-destructive")} style={{ width: `${share * 100}%` }} />
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {t.done} of {t.possible}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="pb-1 text-[11px] text-muted-foreground">Last 30 days, not counting rest days.</p>
+    </details>
+  );
+}
+
 function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
   const s = habit.stats;
   const color = habit.color ?? "var(--primary)";
@@ -296,6 +335,7 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
       {isUnits && s.week.unitsPossible > 0 && s.week.units < s.week.unitsPossible && (
         <p className="mt-2 text-xs text-muted-foreground">Every one counts, even after a missed one.</p>
       )}
+      {isUnits && habit.units && habit.units.length > 1 && <UnitBreakdown habit={habit} />}
     </article>
   );
 }

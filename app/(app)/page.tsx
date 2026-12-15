@@ -6,6 +6,10 @@ import { TaskBoard } from "@/components/task-board";
 import { getCategories, getDayBoard } from "@/lib/data";
 import { isDateStr, secondsOnDay, todayStr } from "@/lib/dates";
 import { getPrepPulse } from "@/lib/pulse";
+import { TodayExtras } from "@/components/today-extras";
+import { getHabitsOverview } from "@/lib/habits";
+import { isScheduled } from "@/lib/habit-rules";
+import { getUpcomingExams } from "@/lib/jobs";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -15,11 +19,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const date = isDateStr(dateParam) ? dateParam : today;
   const isToday = date === today;
 
-  const [board, categories, pulse] = await Promise.all([
+  const [board, categories, pulse, habits, exams] = await Promise.all([
     getDayBoard(date, isToday),
     getCategories(),
     isToday ? getPrepPulse(today) : Promise.resolve(null),
+    // Extras: if either fails to load, Today still shows without it.
+    isToday ? getHabitsOverview(today).catch(() => null) : Promise.resolve(null),
+    isToday ? getUpcomingExams(today, 4).catch(() => []) : Promise.resolve([]),
   ]);
+  // Habits scheduled for today; none if Habits isn't set up yet.
+  const todaysHabits = habits?.ready ? habits.active.filter((h) => isScheduled(h.days, today)) : [];
 
   return (
     <>
@@ -48,6 +57,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
             .sort((a, b) => b.lastWorked - a.lastWorked)}
         />
       )}
+      {isToday && <TodayExtras habits={todaysHabits} exams={exams} today={today} />}
       <TaskBoard key={date} date={date} today={today} tasks={board.tasks} carriedOver={board.carriedOver} categories={categories} />
     </>
   );

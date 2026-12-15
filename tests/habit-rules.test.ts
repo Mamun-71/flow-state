@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneUnits, habitStats, statusFor } from "@/lib/habit-rules";
+import { doneUnits, habitStats, statusFor, unitTally } from "@/lib/habit-rules";
 import { emotionOf, mostFelt } from "@/lib/emotions";
 import { readableOn } from "@/lib/colors";
 
@@ -62,5 +62,24 @@ describe("readableOn", () => {
     expect(readableOn("#eda100")).toBe("#1d2b4c");
     expect(readableOn("#ffffff")).toBe("#1d2b4c");
     expect(readableOn(null)).toBe("#ffffff");
+  });
+});
+
+describe("unitTally", () => {
+  const units = ["Fajr", "Dhuhr", "Asr"];
+  it("counts each unit over scheduled days, skipping rest and open days, most missed first", () => {
+    const logs = {
+      "2026-12-10": { status: "partial" as const, detail: { done: [1, 2] } },
+      "2026-12-11": { status: "kept" as const, detail: { done: [0, 1, 2] } },
+      "2026-12-12": { status: "rest" as const, detail: {} },
+      // 13th: nothing marked and past the edit window, so all missed
+      // 14th to 16th: still open (inside the edit window)
+    };
+    const t = unitTally(units, 127, logs, "2026-12-16", "2026-12-10");
+    expect(t).toEqual([
+      { name: "Fajr", done: 1, possible: 3 },
+      { name: "Dhuhr", done: 2, possible: 3 },
+      { name: "Asr", done: 2, possible: 3 },
+    ]);
   });
 });

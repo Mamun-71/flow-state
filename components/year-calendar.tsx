@@ -24,7 +24,18 @@ const WEEK = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
 const column = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 2) % 7;
 
 /** The whole calendar year, month by month; every day shows the time studied. */
-export function YearCalendar({ days, today }: { days: { day: string; seconds: number }[]; today: string }) {
+export function YearCalendar({
+  days,
+  today,
+  goalSeconds,
+  goalPicker,
+}: {
+  days: { day: string; seconds: number }[];
+  today: string;
+  /** Days reaching this get a mark. */
+  goalSeconds?: number;
+  goalPicker?: React.ReactNode;
+}) {
   const months = Array.from({ length: 12 }, (_, m) => days.filter((d) => Number(d.day.slice(5, 7)) === m + 1));
 
   return (
@@ -48,18 +59,21 @@ export function YearCalendar({ days, today }: { days: { day: string; seconds: nu
                 {month.map((d, i) => {
                   const level = levelOf(d.seconds);
                   const future = d.day > today;
-                  const label = `${formatDate(d.day, "EEE d MMM")}: ${d.seconds ? formatMinutes(Math.max(1, Math.round(d.seconds / 60))) : future ? "still to come" : "nothing"}`;
+                  const met = goalSeconds !== undefined && d.seconds >= goalSeconds;
+                  const label = `${formatDate(d.day, "EEE d MMM")}: ${d.seconds ? formatMinutes(Math.max(1, Math.round(d.seconds / 60))) : future ? "still to come" : "nothing"}${met ? ", goal met" : ""}`;
+                  const Cell = future ? "span" : "button";
                   return (
-                    <li
-                      key={d.day}
-                      title={label}
-                      style={i === 0 ? { gridColumnStart: column(d.day) + 1 } : undefined}
-                      className={cn(
-                        "flex aspect-square min-w-0 flex-col items-center justify-center rounded-[5px] leading-none",
-                        level ? level.cell : future ? "border border-dashed" : "bg-muted",
-                        d.day === today && "ring-2 ring-foreground/70",
-                      )}
-                    >
+                    <li key={d.day} style={i === 0 ? { gridColumnStart: column(d.day) + 1 } : undefined} className="min-w-0">
+                      <Cell
+                        {...(future ? {} : { type: "button" as const, "data-day": d.day })}
+                        title={future ? label : `${label}. Tap to see what you studied.`}
+                        className={cn(
+                          "relative flex aspect-square w-full min-w-0 flex-col items-center justify-center rounded-[5px] leading-none",
+                          level ? level.cell : future ? "border border-dashed" : "bg-muted",
+                          d.day === today && "ring-2 ring-foreground/70",
+                          !future && "cursor-pointer outline-none transition hover:brightness-125 focus-visible:ring-3 focus-visible:ring-ring",
+                        )}
+                      >
                       <span className={cn("text-[9px]", level ? "opacity-80" : "text-muted-foreground")} aria-hidden="true">
                         {Number(d.day.slice(8))}
                       </span>
@@ -68,7 +82,9 @@ export function YearCalendar({ days, today }: { days: { day: string; seconds: nu
                           {short(d.seconds)}
                         </span>
                       )}
+                      {met && <span className="absolute top-[3px] right-[3px] size-1.5 rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.25)]" aria-hidden="true" />}
                       <span className="sr-only">{label}</span>
+                      </Cell>
                     </li>
                   );
                 })}
@@ -77,13 +93,24 @@ export function YearCalendar({ days, today }: { days: { day: string; seconds: nu
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3 text-xs text-muted-foreground">
-        {[...LEVELS].reverse().map((l) => (
-          <span key={l.label} className="inline-flex items-center gap-1.5">
-            <span className={cn("size-3 rounded-[3px]", l.cell)} aria-hidden="true" />
-            {l.label}
-          </span>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>{goalPicker}</div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          {[...LEVELS].reverse().map((l) => (
+            <span key={l.label} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-3 rounded-[3px]", l.cell)} aria-hidden="true" />
+              {l.label}
+            </span>
+          ))}
+          {goalSeconds !== undefined && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="relative size-3 rounded-[3px] bg-heat-3" aria-hidden="true">
+                <span className="absolute top-px right-px size-1 rounded-full bg-white" />
+              </span>
+              Goal met
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

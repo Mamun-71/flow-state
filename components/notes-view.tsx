@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeftIcon, ChevronDownIcon, PinIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PinIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createNote, deleteNote, saveNote } from "@/actions/notes";
 import { NotesIcon } from "@/components/icons";
@@ -43,12 +43,25 @@ export function NotesView({
   const [mobileEditing, setMobileEditing] = useState(() => Boolean(openId && initial.some((n) => n.id === openId)));
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
+  const [feeling, setFeeling] = useState<Emotion | null>(null);
   const [creating, startCreate] = useTransition();
 
   const allTags = [...new Set(notes.flatMap((n) => tagsOf(n.body)))].sort();
+  // Emotions used in notes, the most used first.
+  const feelingCount = new Map<Emotion, number>();
+  for (const n of notes) {
+    const e = emotionOf(n);
+    if (e) feelingCount.set(e.value, (feelingCount.get(e.value) ?? 0) + 1);
+  }
+  const feelings = [...feelingCount].sort((x, y) => y[1] - x[1]).map(([value, count]) => ({ ...EMOTIONS.find((e) => e.value === value)!, count }));
   const q = query.trim().toLowerCase();
   const shown = notes
-    .filter((n) => (!q || `${n.title}\n${n.body}`.toLowerCase().includes(q)) && (!tag || tagsOf(n.body).includes(tag)))
+    .filter(
+      (n) =>
+        (!q || `${n.title}\n${n.body}`.toLowerCase().includes(q)) &&
+        (!tag || tagsOf(n.body).includes(tag)) &&
+        (!feeling || emotionOf(n)?.value === feeling),
+    )
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.day.localeCompare(a.day) || b.updated_at.localeCompare(a.updated_at));
   const selected = notes.find((n) => n.id === selectedId) ?? null;
   const todaysNote = notes.find((n) => n.day === today);
@@ -83,6 +96,16 @@ export function NotesView({
   return (
     <div className="grid gap-6">
       <NotesLedger notes={notes} today={today} />
+      <FeelingsMonth
+        notes={notes}
+        today={today}
+        onOpen={(id) => {
+          setQuery("");
+          setTag(null);
+          setFeeling(null);
+          open(id);
+        }}
+      />
     <div className="grid gap-4 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-6">
       {/* List */}
       <aside className={cn("grid content-start gap-3", mobileEditing && "hidden md:grid")} aria-label="Notes">
@@ -118,6 +141,27 @@ export function NotesView({
                 )}
               >
                 #{t}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {feelings.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Filter by emotion">
+            {feelings.map((e) => (
+              <button
+                key={e.value}
+                type="button"
+                aria-pressed={feeling === e.value}
+                onClick={() => setFeeling(feeling === e.value ? null : e.value)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  feeling === e.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span aria-hidden="true">{e.emoji}</span>
+                {e.label}
+                <span className="tabular-nums opacity-70">{e.count}</span>
               </button>
             ))}
           </div>
@@ -262,6 +306,95 @@ function NotesLedger({ notes, today }: { notes: Note[]; today: string }) {
         </ol>
       </div>
     </section>
+  );
+}
+
+/** One month as a calendar, each day showing how you felt; tap a day to open its note. */
+function FeelingsMonth({ notes, today, onOpen }: { notes: Note[]; today: string; onOpen: (id: string) => void }) {
+  const [month, setMonth] = useState(today.slice(0, 7));
+  // The latest note of each day (and its emotion).
+  const byDay = new Map<string, Note>();
+  for (const n of [...notes].sort((a, b) => a.updated_at.localeCompare(b.updated_at))) {
+    if (n.day.startsWith(month) && (emotionOf(n) || !byDay.has(n.day))) byDay.set(n.day, n);
+  }
+  const first = `${month}-01`;
+  const nextMonth = `${addDays(first, 32).slice(0, 7)}-01`;
+  const length = Number(addDays(nextMonth, -1).slice(8));
+  const days = Array.from({ length }, (_, i) => addDays(first, i));
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 2) % 7; // weeks start on Friday
+  const count = new Map<string, number>();
+  for (const n of byDay.values()) {
+    const e = emotionOf(n);
+    if (e) count.set(e.value, (count.get(e.value) ?? 0) + 1);
+  }
+  const summary = [...count].sort((a, b) => b[1] - a[1]).map(([v, c]) => ({ ...EMOTIONS.find((e) => e.value === v)!, c }));
+  const shift = (by: number) => setMonth(addDays(`${month}-15`, by * 30).slice(0, 7));
+  const earliest = notes.reduce((m, n) => (n.day < m ? n.day : m), today).slice(0, 7);
+
+  return (
+    <details className="group rounded-3xl border bg-card">
+      <summary className="flex cursor-pointer items-center gap-2 p-4 font-heading text-base font-semibold marker:content-none md:px-6">
+        How I felt
+        <span className="truncate text-sm font-normal text-muted-foreground">
+          {summary.length ? summary.slice(0, 4).map((e) => `${e.emoji} ${e.c}`).join("  ") : "No emotions picked yet"}
+        </span>
+        <ChevronDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="grid gap-3 px-4 pb-5 md:px-6">
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" size="icon-sm" onClick={() => shift(-1)} disabled={month <= earliest} aria-label="Previous month">
+            <ChevronLeftIcon />
+          </Button>
+          <p className="text-sm font-medium">{formatDate(first, "MMMM yyyy")}</p>
+          <Button variant="ghost" size="icon-sm" onClick={() => shift(1)} disabled={month >= today.slice(0, 7)} aria-label="Next month">
+            <ChevronRightIcon />
+          </Button>
+        </div>
+        <div className="mx-auto grid w-full max-w-md grid-cols-7 gap-1 text-center text-[10px] text-muted-foreground" aria-hidden="true">
+          {["Fr", "Sa", "Su", "Mo", "Tu", "We", "Th"].map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <ol className="mx-auto grid w-full max-w-md grid-cols-7 gap-1">
+          {days.map((day, i) => {
+            const note = byDay.get(day);
+            const e = note ? emotionOf(note) : undefined;
+            const label = `${formatDate(day, "EEE d MMM")}: ${note ? (e ? e.label : "written, no emotion") : day > today ? "still to come" : "no note"}`;
+            return (
+              <li key={day} style={i === 0 ? { gridColumnStart: lead + 1 } : undefined}>
+                {note ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpen(note.id)}
+                    title={`${label}. Open the note.`}
+                    className={cn(
+                      "flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-muted outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+                      day === today && "ring-2 ring-foreground/60",
+                    )}
+                  >
+                    <span className="text-[9px] leading-none text-muted-foreground" aria-hidden="true">{Number(day.slice(8))}</span>
+                    <span className="text-lg leading-tight" aria-hidden="true">{e ? e.emoji : "📝"}</span>
+                    <span className="sr-only">{label}</span>
+                  </button>
+                ) : (
+                  <span
+                    title={label}
+                    className={cn(
+                      "flex aspect-square w-full items-center justify-center rounded-lg text-[10px] text-muted-foreground",
+                      day > today ? "border border-dashed opacity-60" : "border",
+                      day === today && "ring-2 ring-foreground/60",
+                    )}
+                  >
+                    <span aria-hidden="true">{Number(day.slice(8))}</span>
+                    <span className="sr-only">{label}</span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </details>
   );
 }
 

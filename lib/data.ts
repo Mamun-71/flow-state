@@ -358,3 +358,14 @@ export async function getTaskPage({ page, status, q }: { page: number; status: T
     overview,
   };
 }
+
+/** The daily study goal in minutes (null = none); ready is false until 012_study_goal.sql is run. */
+export async function getStudyGoal(): Promise<{ ready: boolean; minutes: number | null }> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) return { ready: false, minutes: null };
+  const { data, error } = await supabase.from("profiles").select("study_goal_minutes").eq("id", userId).maybeSingle();
+  if (error) return { ready: false, minutes: null };
+  return { ready: true, minutes: data?.study_goal_minutes ?? null };
+}

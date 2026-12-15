@@ -348,7 +348,7 @@ function Figure({ label, value, className, children }: { label: string; value: s
 }
 
 /** A timeline of the exams still ahead, nearest first, with countdowns. */
-function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?: string }) {
+export function UpcomingExams({ exams, className, action, stacked }: { exams: UpcomingExam[]; className?: string; action?: React.ReactNode; stacked?: boolean }) {
   return (
     <section
       aria-label="Upcoming exams"
@@ -359,14 +359,14 @@ function UpcomingExams({ exams, className }: { exams: UpcomingExam[]; className?
           <GraduationCapIcon className="size-4" />
         </span>
         Upcoming exams
-        <span className="ml-auto text-xs font-normal text-muted-foreground">{exams.length ? "Nearest first" : ""}</span>
+        <span className="ml-auto text-xs font-normal text-muted-foreground">{action ?? (exams.length ? "Nearest first" : "")}</span>
       </div>
       {exams.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
           No exam dates yet. Edit a job and set <span className="font-medium text-foreground">Next exam date</span> to get a countdown here.
         </p>
       ) : (
-        <ol className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <ol className={cn("mt-4 grid gap-2.5", !stacked && "sm:grid-cols-2")}>
           {exams.map((j) => {
             const tone = URGENCY_CLASS[urgencyOf(j.daysLeft)];
             return (
