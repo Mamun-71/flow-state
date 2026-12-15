@@ -1,6 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr, weekStart } from "@/lib/dates";
+import { TZ, addDays, dayOf, dayStart, secondsOnDay, splitByDay, todayStr, weekStart } from "@/lib/dates";
 import { sessionSeconds } from "@/lib/time";
 import type { AdminUserRow, Category, Profile, Subcategory, Task, TaskStatus, TimeSession } from "@/lib/database.types";
 
@@ -42,8 +43,10 @@ export async function getCategories(): Promise<CategoryWithSubs[]> {
 
 export async function getCategoryUsage(): Promise<{ categories: Record<string, number>; subcategories: Record<string, number> }> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("tasks").select("category_id, subcategory_id");
-  if (error) throw error;
+  // Every task ever: read in pages, past the 1000-row limit of one request.
+  const data = await readAll<{ category_id: string; subcategory_id: string | null }>((from, to) =>
+    supabase.from("tasks").select("category_id, subcategory_id").order("id").range(from, to),
+  );
   const categories: Record<string, number> = {};
   const subcategories: Record<string, number> = {};
   for (const t of data) {
@@ -74,6 +77,14 @@ async function getTimeTotals(today: string): Promise<TimeTotals> {
   const supabase = await createClient();
   const week = weekStart(today);
   const empty: TimeTotals = { day: today, weekStart: week, today: 0, week: 0, all: 0, activeDays: 0, since: null };
+  // Added up in the database (014_speed.sql): five numbers instead of every session.
+  const rpc = await supabase.rpc("study_totals", { p_today: today, p_week_start: week, p_tz: TZ });
+  if (!rpc.error) {
+    const r = rpc.data?.[0];
+    if (!r) return empty;
+    return { day: today, weekStart: week, today: r.today_seconds, week: r.week_seconds, all: r.all_seconds, activeDays: r.active_days, since: r.first_day };
+  }
+  // Until that step is run: read the sessions and add them up here.
   let rows: { started_at: string; ended_at: string | null }[];
   try {
     rows = await readAll<{ started_at: string; ended_at: string | null }>((from, to) =>
@@ -139,19 +150,8 @@ export async function getRunningTimer(): Promise<RunningTimer | null> {
   };
 }
 
-/** Supabase returns at most 1000 rows per request: read page after page until the end. */
-export async function readAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const SIZE = 1000;
-  const rows: T[] = [];
-  for (let from = 0; ; from += SIZE) {
-    const { data, error } = await page(from, from + SIZE - 1);
-    if (error) throw error;
-    rows.push(...(data ?? []));
-    if (!data || data.length < SIZE) return rows;
-  }
-}
+import { readAll } from "@/lib/read-all";
+export { readAll };
 
 async function withSessions(tasks: Task[], preloaded?: TimeSession[]): Promise<TaskView[]> {
   if (tasks.length === 0) return [];
@@ -267,14 +267,15 @@ export async function getDayBoard(date: string, includeCarriedOver: boolean): Pr
   };
 }
 
-export async function getCurrentProfile(): Promise<Profile | null> {
+/** The signed-in user's profile, read once per request however many places ask for it. */
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   if (!userId) return null;
   const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
   return data;
-}
+});
 
 /** Super admin only (enforced in the database function). */
 export async function getAdminUsers(): Promise<AdminUserRow[]> {
@@ -361,11 +362,8 @@ export async function getTaskPage({ page, status, q }: { page: number; status: T
 
 /** The daily study goal in minutes (null = none); ready is false until 012_study_goal.sql is run. */
 export async function getStudyGoal(): Promise<{ ready: boolean; minutes: number | null }> {
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getClaims();
-  const userId = auth?.claims?.sub;
-  if (!userId) return { ready: false, minutes: null };
-  const { data, error } = await supabase.from("profiles").select("study_goal_minutes").eq("id", userId).maybeSingle();
-  if (error) return { ready: false, minutes: null };
-  return { ready: true, minutes: data?.study_goal_minutes ?? null };
+  // The profile row (already read for the layout) has the column once 012 is run.
+  const profile = await getCurrentProfile();
+  if (!profile || !("study_goal_minutes" in profile)) return { ready: false, minutes: null };
+  return { ready: true, minutes: profile.study_goal_minutes ?? null };
 }

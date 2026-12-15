@@ -39,12 +39,14 @@ type Slim = Pick<MoneyEntry, "kind" | "amount_poisha" | "fee_poisha" | "account_
 
 export async function getMoney(month: string, today: string): Promise<MoneyData> {
   const supabase = await createClient();
-  const probe = await supabase.from("money_accounts").select("id").limit(1);
+  // The setup check, and adding any repeating entries that have come due, at once
+  // (both before reading the ledger).
+  const [probe, recurring] = await Promise.all([
+    supabase.from("money_accounts").select("id").limit(1),
+    catchUpRecurring(supabase, today),
+  ]);
   if (missingTable(probe.error)) return { ready: false };
   if (probe.error) throw probe.error;
-
-  // Add any repeating entries that have come due, before reading the ledger.
-  const recurring = await catchUpRecurring(supabase, today);
 
   const { first, next } = monthBounds(month);
   const prev = monthBounds(shiftMonth(month, -1));
@@ -210,16 +212,13 @@ export async function getMonthMoney(month: string): Promise<MonthMoney | null> {
   const prev = monthBounds(shiftMonth(month, -1));
   const { next } = monthBounds(month);
   type Row = Pick<MoneyEntry, "kind" | "amount_poisha" | "fee_poisha" | "category_id" | "day">;
-  let entries: Row[];
-  try {
-    entries = await readAll<Row>((a, b) =>
+  const [entries, categoriesRes] = await Promise.all([
+    readAll<Row>((a, b) =>
       supabase.from("money_entries").select("kind, amount_poisha, fee_poisha, category_id, day").gte("day", prev.first).lt("day", next).order("id").range(a, b),
-    );
-  } catch {
-    return null; // Money not set up (or unreadable): show nothing
-  }
-  const categoriesRes = await supabase.from("money_categories").select("id, name, color");
-  if (categoriesRes.error) return null;
+    ).catch(() => null), // Money not set up (or unreadable): show nothing
+    supabase.from("money_categories").select("id, name, color"),
+  ]);
+  if (!entries || categoriesRes.error) return null;
   const inMonth = entries.filter((e) => e.day >= `${month}-01`);
   if (inMonth.length === 0) return null;
   const before = entries.filter((e) => e.day < `${month}-01`);

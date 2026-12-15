@@ -454,6 +454,11 @@ export type Database = {
       reorder_tasks: { Args: { p_status: string; p_ids: string[] }; Returns: undefined };
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       set_task_actual: { Args: { p_task_id: string; p_seconds: number; p_anchor: string }; Returns: undefined };
+      /** 014_speed.sql */
+      study_totals: {
+        Args: { p_today: string; p_week_start: string; p_tz: string };
+        Returns: { all_seconds: number; today_seconds: number; week_seconds: number; active_days: number; first_day: string | null }[];
+      };
       admin_user_overview: { Args: Record<PropertyKey, never>; Returns: AdminUserRow[] };
     };
     Enums: { [_ in never]: never };

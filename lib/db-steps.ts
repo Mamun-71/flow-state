@@ -37,6 +37,7 @@ const STEPS: { file: string; what: string; probes: (s: Supabase) => Probe[] }[] 
   { file: "011_job_post_no_emotions.sql", what: "Post No. on jobs and the new emotions", probes: (s) => [s.from("job_applications").select("post_no").limit(1)] },
   { file: "012_study_goal.sql", what: "A daily study goal", probes: (s) => [s.from("profiles").select("study_goal_minutes").limit(1)] },
   { file: "013_job_prep_category.sql", what: "Linking a job exam to a study category", probes: (s) => [s.from("job_applications").select("prep_category_id").limit(1)] },
+  { file: "014_speed.sql", what: "Faster totals in the timer bar", probes: (s) => [s.rpc("study_totals", { p_today: "2000-01-01", p_week_start: "2000-01-01", p_tz: "UTC" })] },
 ];
 
 /** Which steps have been run, checked all at once. */

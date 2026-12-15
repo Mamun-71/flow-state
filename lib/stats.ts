@@ -42,27 +42,25 @@ type SessionRow = {
 export async function getStats(period: Period, year?: number): Promise<Stats> {
   const supabase = await createClient();
   const today = todayStr();
-  // "All time" starts at the first session ever.
-  const span = period === 0 ? await allTimeDays(supabase, today) : period;
-  const range = periodRange(span, today);
-  // All time has no "period before" to compare with.
-  const prevStart = period === 0 ? range.start : dayStart(addDays(range.startDate, -span));
+  const allTime = period === 0;
+  // For a period: sessions overlapping [previous period start, end). For all time: every
+  // session, and the first one tells where "all time" starts (no separate lookup).
+  const fixedRange = allTime ? null : periodRange(period, today);
+  const fixedPrevStart = fixedRange ? dayStart(addDays(fixedRange.startDate, -period)) : null;
 
   const [sessions, categoriesRes] = await Promise.all([
-    // Sessions overlapping [previous period start, end); a running session counts up to now.
-    // Read in pages: a long period can have more than the 1000 rows one request returns.
-    readAll<SessionRow>((from, to) =>
-      supabase
-        .from("time_sessions")
-        .select("started_at, ended_at, task:tasks(id, category_id, subcategory_id)")
-        .lt("started_at", range.end.toISOString())
-        .or(`ended_at.is.null,ended_at.gt.${prevStart.toISOString()}`)
-        .order("started_at")
-        .range(from, to)
-        .overrideTypes<SessionRow[], { merge: false }>(),
-    ),
+    // A running session counts up to now. Read in pages: more than 1000 rows is normal here.
+    readAll<SessionRow>((from, to) => {
+      let q = supabase.from("time_sessions").select("started_at, ended_at, task:tasks(id, category_id, subcategory_id)");
+      if (fixedRange && fixedPrevStart) q = q.lt("started_at", fixedRange.end.toISOString()).or(`ended_at.is.null,ended_at.gt.${fixedPrevStart.toISOString()}`);
+      return q.order("started_at").range(from, to).overrideTypes<SessionRow[], { merge: false }>();
+    }),
     supabase.from("categories").select("id, name, color, subcategories(id, name)"),
   ]);
+  const span = allTime ? (sessions[0] ? Math.max(1, diffDays(today, dayOf(sessions[0].started_at)) + 1) : 1) : period;
+  const range = fixedRange ?? periodRange(span, today);
+  // All time has no "period before" to compare with.
+  const prevStart = fixedPrevStart ?? range.start;
   if (categoriesRes.error) throw categoriesRes.error;
   const categories = categoriesRes.data ?? [];
   const now = new Date();
@@ -147,14 +145,6 @@ export async function getStats(period: Period, year?: number): Promise<Stats> {
 }
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
-
-/** Days from the first session ever to today (at least 1). */
-async function allTimeDays(supabase: Supabase, today: string): Promise<number> {
-  const { data, error } = await supabase.from("time_sessions").select("started_at").order("started_at").limit(1).maybeSingle();
-  if (error) throw error;
-  if (!data) return 1;
-  return Math.max(1, diffDays(today, dayOf(data.started_at)) + 1);
-}
 
 /** Seconds studied on each local day from `fromDay` up to `end`. */
 async function secondsPerDay(supabase: Supabase, fromDay: string, end: Date, now: Date): Promise<Map<string, number>> {

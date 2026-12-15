@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { readAll } from "@/lib/read-all";
 import { addDays, dayStart, formatDate, splitByDay, weekStart } from "@/lib/dates";
 
 import { STREAK_MIN_SECONDS, studyStreaks } from "@/lib/streak";
@@ -39,17 +40,22 @@ export async function getPrepPulse(today: string): Promise<PrepPulse> {
   const end = dayStart(addDays(today, 1));
   const thisWeek = weekStart(today);
 
-  const sessionsRes = await supabase
-    .from("time_sessions")
-    .select("started_at, ended_at, task:tasks(category:categories(id, name, color))")
-    .lt("started_at", end.toISOString())
-    .or(`ended_at.is.null,ended_at.gt.${from.toISOString()}`);
-  if (sessionsRes.error) throw sessionsRes.error;
+  // Read in pages: half a year can be more than the 1000 rows one request returns.
+  const sessions = await readAll<Row>((a, b) =>
+    supabase
+      .from("time_sessions")
+      .select("started_at, ended_at, task:tasks(category:categories(id, name, color))")
+      .lt("started_at", end.toISOString())
+      .or(`ended_at.is.null,ended_at.gt.${from.toISOString()}`)
+      .order("started_at")
+      .range(a, b)
+      .overrideTypes<Row[], { merge: false }>(),
+  );
 
   const now = new Date();
   const perDay = new Map<string, number>();
   const perSubject = new Map<string, { id: string; name: string; color: string | null; seconds: number }>();
-  for (const s of (sessionsRes.data ?? []) as unknown as Row[]) {
+  for (const s of sessions) {
     const sEnd = s.ended_at ? new Date(s.ended_at) : now;
     for (const part of splitByDay(new Date(s.started_at), sEnd, from, end)) {
       perDay.set(part.day, (perDay.get(part.day) ?? 0) + part.seconds);

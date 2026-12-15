@@ -93,17 +93,22 @@ const emptySummary = (): JobsSummary => ({
 export async function getJobsPage(filters: JobFilters, today: string): Promise<JobsPage> {
   const supabase = await createClient();
 
-  // Is everything set up? (Table from 004; serial and exam date from 005/006.)
-  const probe = await supabase.from("job_applications").select("serial, exam_date").limit(1);
+  // Is everything set up? Usually yes: one check for every column, together with the
+  // categories. Only if it fails, check step by step (table 004, 005/006, 011, 013).
+  const [all, categoriesRes] = await Promise.all([
+    supabase.from("job_applications").select("serial, exam_date, post_no, prep_category_id").limit(1),
+    supabase.from("categories").select("id, name, color").order("name"),
+  ]);
+  const probe = all.error ? await supabase.from("job_applications").select("serial, exam_date").limit(1) : all;
   if (probe.error && isMissingTable(probe.error.code)) {
     return { jobs: [], total: 0, page: 1, pageCount: 1, setup: "table", postNoReady: false, prepCategories: [], summary: emptySummary(), upcoming: [] };
   }
   if (probe.error && !isMissingColumn(probe.error.code)) throw probe.error;
   const setup: JobsSetup = probe.error ? "columns" : "ok";
   const ready = setup === "ok";
-  const postNoReady = ready && !(await supabase.from("job_applications").select("post_no").limit(1)).error;
-  const prepReady = ready && !(await supabase.from("job_applications").select("prep_category_id").limit(1)).error;
-  const prepCategories = prepReady ? ((await supabase.from("categories").select("id, name, color").order("name")).data ?? []) : [];
+  const postNoReady = ready && (!all.error || !(await supabase.from("job_applications").select("post_no").limit(1)).error);
+  const prepReady = ready && (!all.error || !(await supabase.from("job_applications").select("prep_category_id").limit(1)).error);
+  const prepCategories = prepReady ? (categoriesRes.data ?? []) : [];
 
   // ── The page ──────────────────────────────────────────────
   const code = filters.q && ready ? parseCode(filters.q) : null;
@@ -132,18 +137,17 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
     // mixes several rules, so it's sorted here and then cut into pages.
     readAll<JobApplication>((a, b) => matching().order("id").range(a, b)),
     // Small columns of every job, for the tiles, pipeline and filter counts.
-    supabase.from("job_applications").select("status, result, grade"),
+    readAll<Pick<JobApplication, "status" | "result" | "grade">>((a, b) => supabase.from("job_applications").select("status, result, grade").order("id").range(a, b)),
     ready ? getUpcomingExams(today, 4) : Promise.resolve([]),
     ready
       ? supabase.from("job_applications").select("id", { count: "exact", head: true }).not("exam_date", "is", null).or("result.is.null,result.eq.pass")
       : Promise.resolve({ count: 0, error: null }),
   ]);
-  if (allRes.error) throw allRes.error;
   if (examRes.error) throw examRes.error;
 
   const summary = emptySummary();
   summary.withExam = examRes.count ?? 0;
-  for (const j of allRes.data) {
+  for (const j of allRes) {
     summary.total += 1;
     summary.byStatus[j.status] += 1;
     if (j.result === "pass") summary.passed += 1;
