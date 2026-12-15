@@ -17,6 +17,7 @@ export async function saveJob(id: string | null, input: JobFormInput): Promise<A
     title: v.title,
     organization: v.organization,
     post_name: v.postName,
+    post_no: v.postNo,
     grade: v.grade,
     apply_date: v.applyDate,
     status: v.status,
@@ -32,10 +33,18 @@ export async function saveJob(id: string | null, input: JobFormInput): Promise<A
       : supabase.from("job_applications").update(values).eq("id", id).select("id");
   let { data, error } = await run(fields);
 
-  // PGRST204 / 42703: a column is missing, so 005_job_exam_dates.sql hasn't been run yet.
+  // PGRST204 / 42703: a column is missing. First try without Post No. (011 not run yet),
+  // then without the 005 columns.
+  let leftOutPostNo = false;
+  if (error?.code === "PGRST204" || error?.code === "42703") {
+    const { post_no, ...rest } = fields;
+    leftOutPostNo = Boolean(post_no);
+    ({ data, error } = await run(rest));
+  }
   // Save the basic fields anyway, and say what was left out.
   if (error?.code === "PGRST204" || error?.code === "42703") {
-    const { exam_date, circular_url, notes, ...basic } = fields;
+    const { exam_date, circular_url, notes, post_no, ...basic } = fields;
+    void post_no;
     ({ data, error } = await run(basic));
     if (!error && data?.length && (exam_date || circular_url || notes)) {
       refresh();
@@ -45,6 +54,7 @@ export async function saveJob(id: string | null, input: JobFormInput): Promise<A
   if (error) return fromDbError(error, id === null ? "Couldn't add the job." : "Couldn't save the job.");
   if (!data?.length) return fail("Couldn't save the job. Reload and try again.");
   refresh();
+  if (leftOutPostNo) return fail("Saved, except the Post No.: run supabase/011_job_post_no_emotions.sql in Supabase to enable it.");
   return { ok: true, data: { id: data[0].id } };
 }
 

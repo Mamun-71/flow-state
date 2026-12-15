@@ -11,8 +11,8 @@ export type UnitDetail = { done?: number[] };
 
 export const HABIT_KINDS: { value: HabitKind; label: string; text: string }[] = [
   { value: "units", label: "Do by unit", text: "Several parts a day, each ticked: five prayers, 8 glasses of water" },
-  { value: "check", label: "Do by check", text: "Once a day: tick it when it's done" },
-  { value: "avoid", label: "Avoid", text: "Something to stay away from: a clean day or a slip" },
+  { value: "check", label: "Do by check", text: "Once a day: Done or Missed" },
+  { value: "avoid", label: "Avoid", text: "Something to stay away from: each day Won or Lost" },
 ];
 
 /** A day can be marked today and up to this many days back (people forget at night). */

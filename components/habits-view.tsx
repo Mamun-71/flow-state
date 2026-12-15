@@ -255,7 +255,7 @@ function HabitCard({ habit, onEdit, onArchive, onDelete }: { habit: HabitView; o
           <dd className="text-xl font-semibold tabular-nums">{s.best}</dd>
         </div>
         <div className="px-3 py-2.5">
-          <dt className="text-xs text-muted-foreground">{habit.kind === "avoid" ? "Clean days" : "Kept days"}</dt>
+          <dt className="text-xs text-muted-foreground">{habit.kind === "avoid" ? "Days won" : "Kept days"}</dt>
           <dd className="text-xl font-semibold tabular-nums">{s.keptDays}</dd>
         </div>
       </dl>

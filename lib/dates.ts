@@ -67,15 +67,17 @@ export function weekStart(dateStr: string): string {
   return addDays(dateStr, -((dow + 2) % 7));
 }
 
-export const PERIODS = [3, 7, 15, 30, 90, 180, 365] as const;
+/** Days back; 0 means all time (from the first session). */
+export const PERIODS = [3, 7, 15, 30, 90, 180, 365, 0] as const;
 export type Period = (typeof PERIODS)[number];
 
 export function parsePeriod(value: unknown): Period {
   const n = Number(value);
-  return (PERIODS as readonly number[]).includes(n) ? (n as Period) : 7;
+  return (PERIODS as readonly number[]).includes(n) ? (n as Period) : 0;
 }
 
 export function periodLabel(p: Period): string {
+  if (p === 0) return "all time";
   return p === 365 ? "1 year" : `${p} days`;
 }
 

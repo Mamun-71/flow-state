@@ -34,6 +34,10 @@ export async function saveNote(id: string, input: NoteInput): Promise<ActionResu
   if (!parsed.success) return fromZodError(parsed.error);
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("notes").update(parsed.data).eq("id", id).select("*").single();
+  // 23514: the database still only allows the first eleven emotions (011 not run yet).
+  if (error?.code === "23514" && parsed.data.emotion) {
+    return fail("To use this emotion, run supabase/011_job_post_no_emotions.sql in Supabase once.");
+  }
   if (error) return fromDbError(error, "Couldn't save the note.");
   return { ok: true, data };
 }

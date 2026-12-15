@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTaka, isMonthStr, monthBounds, parseTaka, shiftMonth } from "@/lib/money-rules";
-import { compareJobs, sortJobs, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
+import { compareJobs, jobStats, sortJobs, type JobStatRow, countdownLabel, daysUntil, jobCode, urgencyOf } from "@/lib/job-meta";
 
 describe("formatTaka (amounts are stored in poisha)", () => {
   it("uses Bangladeshi digit grouping", () => {
@@ -104,5 +104,37 @@ describe("sortJobs", () => {
     expect(sortJobs(jobs, "asc", "2026-12-14").map((j) => j.id)).toEqual(["a", "b", "c"]);
     expect(sortJobs(jobs, "", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
     expect(sortJobs(jobs, "exam", "2026-12-14").map((j) => j.id)).toEqual(["c", "b", "a"]);
+  });
+});
+
+describe("jobStats", () => {
+  const row = (o: Partial<JobStatRow>): JobStatRow => ({ status: "preli", result: null, grade: 9, organization: "Bangladesh Bank", apply_date: "2026-11-01", exam_date: null, ...o });
+  const stats = jobStats(
+    [
+      row({ result: "fail" }),
+      row({ status: "written", result: "fail", organization: "bangladesh bank " }),
+      row({ status: "viva", result: "pass", grade: 10, organization: "PSC" }),
+      row({ status: "not_appeared", grade: null, apply_date: "2025-01-10" }),
+      row({ status: "written", exam_date: "2026-12-20", apply_date: "2026-12-02" }),
+    ],
+    "2026-12-15",
+  );
+
+  it("counts results and the success rate", () => {
+    expect(stats).toMatchObject({ total: 5, pending: 1, passed: 1, failed: 2, notAppeared: 1, upcomingExams: 1, examsThisMonth: 1 });
+    expect(stats.successRate).toBeCloseTo(1 / 3);
+  });
+
+  it("counts where jobs failed and how far they got", () => {
+    expect(stats.failedAt.map((f) => f.count)).toEqual([1, 1, 0, 0]);
+    expect(stats.reached.map((f) => f.count)).toEqual([4, 3, 1, 1]);
+  });
+
+  it("groups by month, grade and organization", () => {
+    expect(stats.perMonth.at(-1)).toEqual({ month: "2026-12", count: 1 });
+    expect(stats.perMonth.at(-2)).toEqual({ month: "2026-11", count: 3 });
+    expect(stats.perMonth).toHaveLength(12);
+    expect(stats.byGrade.map((g) => g.grade)).toEqual(["Grade 9", "Grade 10", "No grade"]);
+    expect(stats.topOrganizations[0]).toMatchObject({ total: 4, failed: 2 });
   });
 });

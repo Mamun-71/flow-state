@@ -163,7 +163,7 @@ export async function GET(request: NextRequest) {
     }
     case "jobs": {
       const rows = [...rowsOf("job_applications")].sort((a, b) => Number(a.serial ?? 0) - Number(b.serial ?? 0));
-      csv = toCsv(rows, ["serial", "title", "organization", "post_name", "status", "result", "apply_date", "exam_date", "grade", "id"]);
+      csv = toCsv(rows, ["serial", "title", "organization", "post_name", "post_no", "status", "result", "apply_date", "exam_date", "grade", "id"]);
       break;
     }
   }

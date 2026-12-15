@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeftIcon, PinIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon, PinIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createNote, deleteNote, saveNote } from "@/actions/notes";
 import { NotesIcon } from "@/components/icons";
@@ -12,7 +12,7 @@ import { addDays, formatDate, formatDayLabel } from "@/lib/dates";
 import type { Emotion, Note } from "@/lib/database.types";
 import { safe } from "@/lib/safe";
 import { cn } from "@/lib/utils";
-import { EMOTIONS, emotionOf, mostFelt } from "@/lib/emotions";
+import { EMOTIONS, EMOTION_GROUPS, FIRST_EMOTIONS, emotionOf, mostFelt } from "@/lib/emotions";
 
 /** #hashtags in the text are the note's tags (like Bear). */
 export function tagsOf(body: string): string[] {
@@ -23,7 +23,20 @@ function titleOf(n: Pick<Note, "title" | "body">) {
   return n.title.trim() || n.body.trim().split("\n")[0].slice(0, 80) || "Untitled";
 }
 
-export function NotesView({ notes: initial, today, openId, emotionReady = true }: { notes: Note[]; today: string; openId?: string; emotionReady?: boolean }) {
+export function NotesView({
+  notes: initial,
+  today,
+  openId,
+  emotionReady = true,
+  allEmotions = true,
+}: {
+  notes: Note[];
+  today: string;
+  openId?: string;
+  emotionReady?: boolean;
+  /** False until 011 is run: only the first eleven emotions can be saved. */
+  allEmotions?: boolean;
+}) {
   const [notes, setNotes] = useState(initial);
   const [selectedId, setSelectedId] = useState<string | null>(() => (openId && initial.some((n) => n.id === openId) ? openId : (initial.find((n) => n.day === today)?.id ?? initial[0]?.id ?? null)));
   // Opened from search: go straight to the note on a phone too.
@@ -166,6 +179,7 @@ export function NotesView({ notes: initial, today, openId, emotionReady = true }
             note={selected}
             today={today}
             emotionReady={emotionReady}
+            allEmotions={allEmotions}
             onBack={() => setMobileEditing(false)}
             onSaved={(saved) => setNotes((list) => list.map((n) => (n.id === saved.id ? saved : n)))}
             onDeleted={(id) => {
@@ -267,6 +281,7 @@ function NoteEditor({
   note,
   today,
   emotionReady,
+  allEmotions,
   onBack,
   onSaved,
   onDeleted,
@@ -274,6 +289,7 @@ function NoteEditor({
   note: Note;
   today: string;
   emotionReady: boolean;
+  allEmotions: boolean;
   onBack: () => void;
   onSaved: (n: Note) => void;
   onDeleted: (id: string) => void;
@@ -401,31 +417,11 @@ function NoteEditor({
         />
 
         {emotionReady ? (
-          <fieldset className="flex flex-wrap items-center gap-1">
-            <legend className="sr-only">Emotion</legend>
-            <span className="mr-1 text-xs text-muted-foreground">Emotion</span>
-            {EMOTIONS.map((e) => {
-              const on = draft.emotion === e.value;
-              return (
-                <button
-                  key={e.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => update({ emotion: on ? null : e.value }, true)}
-                  title={e.label}
-                  className={cn(
-                    "flex h-8 items-center gap-1 rounded-full border px-2 text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-                    on ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <span className="text-base leading-none" aria-hidden="true">
-                    {e.emoji}
-                  </span>
-                  {e.label}
-                </button>
-              );
-            })}
-          </fieldset>
+          <EmotionPicker
+            value={draft.emotion ?? null}
+            allEmotions={allEmotions}
+            onChange={(emotion) => update({ emotion }, true)}
+          />
         ) : (
           <p className="text-xs text-muted-foreground">
             To pick an emotion, run <code className="rounded bg-muted px-1 py-0.5">supabase/010_habit_kinds_emotions.sql</code> in Supabase once.
@@ -454,5 +450,87 @@ function NoteEditor({
         ))}
       </footer>
     </article>
+  );
+}
+
+/** The note's emotion: one button showing it, which opens every emotion in four groups. */
+function EmotionPicker({ value, allEmotions, onChange }: { value: Emotion | null; allEmotions: boolean; onChange: (e: Emotion | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const current = emotionOf({ emotion: value });
+  const choices = allEmotions ? EMOTIONS : EMOTIONS.filter((e) => FIRST_EMOTIONS.has(e.value));
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className="text-muted-foreground">Emotion:</span>
+          {current ? (
+            <>
+              <span className="text-base leading-none" aria-hidden="true">
+                {current.emoji}
+              </span>
+              <span className="font-medium">{current.label}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">choose</span>
+          )}
+          <ChevronDownIcon className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+        </button>
+        {current && (
+          <button type="button" onClick={() => onChange(null)} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Clear
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="grid gap-2.5 rounded-2xl border bg-muted/30 p-3">
+          {EMOTION_GROUPS.map((group) => {
+            const items = choices.filter((e) => e.group === group);
+            if (items.length === 0) return null;
+            return (
+              <fieldset key={group} className="grid gap-1">
+                <legend className="mb-1 text-xs font-medium text-muted-foreground">{group}</legend>
+                <div className="flex flex-wrap gap-1">
+                  {items.map((e) => {
+                    const on = value === e.value;
+                    return (
+                      <button
+                        key={e.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          onChange(on ? null : e.value);
+                          setOpen(false);
+                        }}
+                        className={cn(
+                          "flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                          on ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-transparent bg-card text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <span className="text-base leading-none" aria-hidden="true">
+                          {e.emoji}
+                        </span>
+                        {e.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+          {!allEmotions && (
+            <p className="text-xs text-muted-foreground">
+              More emotions (Victory, Heartbreak, Masjid…) come with <code className="rounded bg-muted px-1 py-0.5">supabase/011_job_post_no_emotions.sql</code>.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

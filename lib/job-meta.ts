@@ -90,3 +90,85 @@ export function sortJobs<T extends Sortable>(jobs: T[], view: JobView, today: st
   if (view === "") return [...jobs].sort((a, b) => byApply(b, a));
   return [...jobs].sort((a, b) => compareJobs(a, b, today));
 }
+
+export type JobStatRow = {
+  status: JobStatus;
+  result: "pass" | "fail" | null;
+  grade: number | null;
+  organization: string;
+  apply_date: string;
+  exam_date: string | null;
+};
+
+export type JobStats = {
+  total: number;
+  pending: number;
+  passed: number;
+  failed: number;
+  notAppeared: number;
+  /** Passed ÷ decided (passed + failed), or null with nothing decided yet. */
+  successRate: number | null;
+  /** Failed jobs by the stage they failed at. */
+  failedAt: { status: JobStatus; count: number }[];
+  /** Jobs that got at least this far (a later stage or a pass counts too). */
+  reached: { status: JobStatus; count: number }[];
+  upcomingExams: number;
+  examsThisMonth: number;
+  /** The last 12 months, oldest first. */
+  perMonth: { month: string; count: number }[];
+  byGrade: { grade: string; total: number; passed: number; failed: number }[];
+  /** Up to 8 organizations with the most applications. */
+  topOrganizations: { name: string; total: number; passed: number; failed: number }[];
+};
+
+/** Everything on the Jobs Stats tab, from every application. */
+export function jobStats(rows: JobStatRow[], today: string): JobStats {
+  const stageIndex = (s: JobStatus) => JOB_STAGES.indexOf(s);
+  const passed = rows.filter((r) => r.result === "pass").length;
+  const failed = rows.filter((r) => r.result === "fail").length;
+  const notAppeared = rows.filter((r) => r.status === "not_appeared" && r.result === null).length;
+
+  const month = today.slice(0, 7);
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(`${month}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - (11 - i));
+    return d.toISOString().slice(0, 7);
+  });
+
+  const grades = new Map<string, { total: number; passed: number; failed: number }>();
+  const orgs = new Map<string, { name: string; total: number; passed: number; failed: number }>();
+  for (const r of rows) {
+    const g = r.grade === null ? "No grade" : `Grade ${r.grade}`;
+    const gRow = grades.get(g) ?? { total: 0, passed: 0, failed: 0 };
+    const key = r.organization.trim().toLowerCase();
+    const oRow = orgs.get(key) ?? { name: r.organization.trim(), total: 0, passed: 0, failed: 0 };
+    for (const row of [gRow, oRow]) {
+      row.total += 1;
+      if (r.result === "pass") row.passed += 1;
+      if (r.result === "fail") row.failed += 1;
+    }
+    grades.set(g, gRow);
+    orgs.set(key, oRow);
+  }
+
+  return {
+    total: rows.length,
+    pending: rows.length - passed - failed - notAppeared,
+    passed,
+    failed,
+    notAppeared,
+    successRate: passed + failed ? passed / (passed + failed) : null,
+    failedAt: JOB_STAGES.map((status) => ({ status, count: rows.filter((r) => r.result === "fail" && r.status === status).length })),
+    reached: JOB_STAGES.map((status) => ({
+      status,
+      count: rows.filter((r) => r.status !== "not_appeared" && (stageIndex(r.status) >= stageIndex(status) || r.result === "pass")).length,
+    })),
+    upcomingExams: rows.filter((r) => r.exam_date && r.exam_date >= today && r.result === null).length,
+    examsThisMonth: rows.filter((r) => r.exam_date?.startsWith(month)).length,
+    perMonth: months.map((m) => ({ month: m, count: rows.filter((r) => r.apply_date.startsWith(m)).length })),
+    byGrade: [...grades.entries()]
+      .map(([grade, v]) => ({ grade, ...v }))
+      .sort((a, b) => (a.grade === "No grade" ? 1 : b.grade === "No grade" ? -1 : Number(a.grade.slice(6)) - Number(b.grade.slice(6)))),
+    topOrganizations: [...orgs.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).slice(0, 8),
+  };
+}

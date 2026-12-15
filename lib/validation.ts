@@ -93,6 +93,13 @@ export const jobSchema = z.object({
   title: jobText("title"),
   organization: jobText("organization name"),
   postName: jobText("post name"),
+  /** The post number from the circular, e.g. "12" (011_job_post_no_emotions.sql). Optional. */
+  postNo: z
+    .string()
+    .trim()
+    .max(40, "Up to 40 characters")
+    .optional()
+    .transform((v) => (v ? v : null)),
   grade: z
     .string()
     .refine((v) => v === "" || JOB_GRADES.includes(Number(v)), "Pick a grade from 9 to 20")

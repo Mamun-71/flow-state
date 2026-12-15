@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { JobApplication, JobStatus } from "@/lib/database.types";
 import { readAll } from "@/lib/data";
-import { JOBS_PAGE_SIZE, JOB_VIEWS, daysUntil, sortJobs, type JobView } from "@/lib/job-meta";
+import { JOBS_PAGE_SIZE, JOB_VIEWS, daysUntil, jobStats, sortJobs, type JobStatRow, type JobStats, type JobView } from "@/lib/job-meta";
 import { JOB_GRADES } from "@/lib/validation";
 
 /** Which SQL file still needs running: none, 004 (the table) or 006 (codes, exam dates). */
@@ -68,6 +68,8 @@ export type JobsPage = {
   page: number;
   pageCount: number;
   setup: JobsSetup;
+  /** The Post No. column exists (011_job_post_no_emotions.sql). */
+  postNoReady: boolean;
   summary: JobsSummary;
   upcoming: UpcomingExam[];
 };
@@ -89,18 +91,19 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
   // Is everything set up? (Table from 004; serial and exam date from 005/006.)
   const probe = await supabase.from("job_applications").select("serial, exam_date").limit(1);
   if (probe.error && isMissingTable(probe.error.code)) {
-    return { jobs: [], total: 0, page: 1, pageCount: 1, setup: "table", summary: emptySummary(), upcoming: [] };
+    return { jobs: [], total: 0, page: 1, pageCount: 1, setup: "table", postNoReady: false, summary: emptySummary(), upcoming: [] };
   }
   if (probe.error && !isMissingColumn(probe.error.code)) throw probe.error;
   const setup: JobsSetup = probe.error ? "columns" : "ok";
   const ready = setup === "ok";
+  const postNoReady = ready && !(await supabase.from("job_applications").select("post_no").limit(1)).error;
 
   // ── The page ──────────────────────────────────────────────
   const code = filters.q && ready ? parseCode(filters.q) : null;
   // PostgREST filter syntax: keep only characters that can't break it.
   const text = filters.q.replace(/[,()*%\\"':]/g, " ").replace(/\s+/g, " ").trim();
   const textMatch = text
-    ? [`title.ilike.*${text}*`, `organization.ilike.*${text}*`, `post_name.ilike.*${text}*`, ...(ready ? [`notes.ilike.*${text}*`] : [])]
+    ? [`title.ilike.*${text}*`, `organization.ilike.*${text}*`, `post_name.ilike.*${text}*`, ...(ready ? [`notes.ilike.*${text}*`] : []), ...(postNoReady ? [`post_no.ilike.*${text}*`] : [])]
     : [];
   /** The filtered query, built fresh for each batch of rows readAll fetches. */
   const matching = () => {
@@ -151,6 +154,7 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
     circular_url: j.circular_url ?? null,
     notes: j.notes ?? null,
     serial: j.serial ?? 0,
+    post_no: j.post_no ?? null,
   }));
   const jobs = sortJobs(shaped, filters.view, today).slice(from, from + JOBS_PAGE_SIZE);
 
@@ -160,6 +164,7 @@ export async function getJobsPage(filters: JobFilters, today: string): Promise<J
     page: filters.page,
     pageCount: Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE)),
     setup,
+    postNoReady,
     summary,
     upcoming,
   };
@@ -180,4 +185,21 @@ export async function getUpcomingExams(today: string, limit = 3): Promise<Upcomi
     throw error;
   }
   return data.map((j) => ({ ...j, serial: j.serial ?? null, daysLeft: daysUntil(j.exam_date!, today) }));
+}
+
+/** Every application's small columns, for the Stats tab. Null if Jobs isn't set up. */
+export async function getJobStats(today: string): Promise<JobStats | null> {
+  const supabase = await createClient();
+  const probe = await supabase.from("job_applications").select("exam_date").limit(1);
+  if (probe.error && isMissingTable(probe.error.code)) return null;
+  const withExam = !probe.error;
+  const rows = await readAll<JobStatRow>((a, b) =>
+    supabase
+      .from("job_applications")
+      .select(withExam ? "status, result, grade, organization, apply_date, exam_date" : "status, result, grade, organization, apply_date")
+      .order("id")
+      .range(a, b)
+      .overrideTypes<JobStatRow[], { merge: false }>(),
+  );
+  return jobStats(rows.map((r) => ({ ...r, exam_date: r.exam_date ?? null })), today);
 }

@@ -10,7 +10,11 @@ export type MoneyAccountKind = "cash" | "mfs" | "bank" | "card" | "savings";
 export type MoneyEntryKind = "income" | "expense" | "transfer";
 export type Repeat = "daily" | "weekly" | "monthly" | "yearly";
 export type MoneyRepeat = "weekly" | "monthly" | "yearly";
-export type Emotion = "joy" | "love" | "islamic" | "grateful" | "calm" | "hopeful" | "sad" | "sorrow" | "anxious" | "angry" | "tired";
+export type Emotion =
+  | "joy" | "victory" | "proud" | "excited" | "grateful" | "hopeful" | "calm"
+  | "love" | "in_love" | "missing" | "heartbreak"
+  | "islamic" | "alhamdulillah" | "masjid" | "dhikr" | "quran" | "ramadan"
+  | "sad" | "sorrow" | "lonely" | "anxious" | "stressed" | "angry" | "tired";
 export type HabitStatus = "kept" | "partial" | "missed" | "rest";
 
 export type AdminUserRow = {
@@ -399,6 +403,8 @@ export type Database = {
           title: string;
           organization: string;
           post_name: string;
+          /** Post number from the circular (011_job_post_no_emotions.sql). */
+          post_no?: string | null;
           grade: number | null;
           apply_date: string;
           status: JobStatus;
@@ -417,6 +423,7 @@ export type Database = {
           title: string;
           organization: string;
           post_name: string;
+          post_no?: string | null;
           grade?: number | null;
           apply_date: string;
           status?: JobStatus;

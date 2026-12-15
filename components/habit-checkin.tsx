@@ -90,10 +90,10 @@ function HabitRow({
     <li
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-card px-3 py-2.5 transition-colors md:px-4",
+        // A kept habit turns green.
+        kept && "border-emerald-500/50 bg-emerald-500/10",
         !scheduled && !log && "opacity-60",
       )}
-      // The habit's own colour tints the row once it's kept.
-      style={kept ? { borderColor: `color-mix(in oklab, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklab, ${color} 7%, var(--card))` } : undefined}
     >
       <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
       <div className="min-w-0 flex-1 basis-40">
@@ -126,10 +126,16 @@ function HabitRow({
             name={habit.name}
             onChange={(done) => onEntry({ done })}
           />
-        ) : habit.kind === "avoid" ? (
-          <AvoidToggle value={log ? log.status === "kept" : undefined} name={habit.name} color={color} onChange={(clean) => onEntry({ clean })} />
         ) : (
-          <CheckToggle done={kept} name={habit.name} color={color} onChange={(checked) => onEntry({ checked })} />
+          <PairToggle
+            value={kept ? true : log?.status === "missed" ? false : undefined}
+            name={habit.name}
+            yes={habit.kind === "avoid" ? "Won" : "Done"}
+            no={habit.kind === "avoid" ? "Lost" : "Missed"}
+            onYes={() => onEntry(habit.kind === "avoid" ? { clean: true } : { checked: true })}
+            onNo={() => (habit.kind === "avoid" ? onEntry({ clean: false }) : onMark("missed"))}
+            onClear={onClear}
+          />
         )}
 
         <DropdownMenu>
@@ -187,50 +193,43 @@ function UnitChips({ units, done, color, name, onChange }: { units: string[]; do
   );
 }
 
-function CheckToggle({ done, name, color, onChange }: { done: boolean; name: string; color: string; onChange: (done: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={done}
-      aria-label={done ? `${name}: done. Tap to undo` : `Mark ${name} as done`}
-      onClick={() => onChange(!done)}
-      className={cn(
-        "flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        !done && "border-dashed text-muted-foreground hover:bg-muted",
-      )}
-      style={done ? { backgroundColor: color, borderColor: color, color: readableOn(color) } : undefined}
-    >
-      <CheckIcon className="size-4" strokeWidth={2.5} />
-      {done ? "Done" : "Mark done"}
-    </button>
-  );
-}
-
-function AvoidToggle({ value, name, color, onChange }: { value: boolean | undefined; name: string; color: string; onChange: (clean: boolean) => void }) {
+/** Two buttons, e.g. Done / Missed or Won / Lost. Tap the chosen one again to clear the day. */
+function PairToggle({
+  value,
+  name,
+  yes,
+  no,
+  onYes,
+  onNo,
+  onClear,
+}: {
+  value: boolean | undefined;
+  name: string;
+  yes: string;
+  no: string;
+  onYes: () => void;
+  onNo: () => void;
+  onClear: () => void;
+}) {
+  const base =
+    "flex h-8 items-center gap-1 rounded-[10px] px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
     <div className="flex rounded-xl border p-0.5" role="group" aria-label={name}>
       <button
         type="button"
         aria-pressed={value === true}
-        onClick={() => onChange(true)}
-        className={cn(
-          "flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          value !== true && "text-muted-foreground hover:bg-muted",
-        )}
-        style={value === true ? { backgroundColor: color, color: readableOn(color) } : undefined}
+        onClick={value === true ? onClear : onYes}
+        className={cn(base, value === true ? "bg-emerald-600 font-semibold text-white" : "text-muted-foreground hover:bg-muted")}
       >
-        <CheckIcon className="size-3.5" strokeWidth={2.5} /> Clean
+        <CheckIcon className="size-3.5" strokeWidth={2.5} /> {yes}
       </button>
       <button
         type="button"
         aria-pressed={value === false}
-        onClick={() => onChange(false)}
-        className={cn(
-          "flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          value === false ? "bg-destructive/12 text-destructive" : "text-muted-foreground hover:bg-muted",
-        )}
+        onClick={value === false ? onClear : onNo}
+        className={cn(base, value === false ? "bg-destructive/12 text-destructive" : "text-muted-foreground hover:bg-muted")}
       >
-        <XIcon className="size-3.5" strokeWidth={2.5} /> Slipped
+        <XIcon className="size-3.5" strokeWidth={2.5} /> {no}
       </button>
     </div>
   );

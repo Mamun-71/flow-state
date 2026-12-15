@@ -1,0 +1,89 @@
+import { formatDate } from "@/lib/dates";
+import { formatMinutes } from "@/lib/time";
+import { cn } from "@/lib/utils";
+
+/** Same shades as the heatmap at the top of Statistics. */
+const LEVELS = [
+  { min: 4 * 3600, label: "4h+", cell: "bg-heat-4 text-white" },
+  { min: 2 * 3600, label: "2–4h", cell: "bg-heat-3 text-white" },
+  { min: 3600, label: "1–2h", cell: "bg-heat-2" },
+  { min: 1, label: "Under 1h", cell: "bg-heat-1" },
+];
+const levelOf = (seconds: number) => LEVELS.find((l) => seconds >= l.min);
+
+/** "1h20", "45m". */
+const short = (seconds: number) => {
+  const m = Math.max(1, Math.round(seconds / 60));
+  const h = Math.floor(m / 60);
+  return h ? `${h}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}` : `${m}m`;
+};
+
+/** Weeks run Friday to Thursday, like the rest of the app. */
+const WEEK = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
+const column = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 2) % 7;
+
+/** The whole calendar year, month by month; every day shows the time studied. */
+export function YearCalendar({ days, today }: { days: { day: string; seconds: number }[]; today: string }) {
+  const months = Array.from({ length: 12 }, (_, m) => days.filter((d) => Number(d.day.slice(5, 7)) === m + 1));
+
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {months.map((month) => {
+          const first = month[0].day;
+          const total = month.reduce((a, d) => a + d.seconds, 0);
+          return (
+            <section key={first} aria-label={formatDate(first, "MMMM")} className="grid content-start gap-1.5">
+              <h3 className="flex items-baseline justify-between text-sm">
+                <span className="font-medium">{formatDate(first, "MMMM")}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{total ? formatMinutes(Math.round(total / 60)) : ""}</span>
+              </h3>
+              <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] text-muted-foreground" aria-hidden="true">
+                {WEEK.map((w) => (
+                  <span key={w}>{w.slice(0, 2)}</span>
+                ))}
+              </div>
+              <ol className="grid grid-cols-7 gap-0.5">
+                {month.map((d, i) => {
+                  const level = levelOf(d.seconds);
+                  const future = d.day > today;
+                  const label = `${formatDate(d.day, "EEE d MMM")}: ${d.seconds ? formatMinutes(Math.max(1, Math.round(d.seconds / 60))) : future ? "still to come" : "nothing"}`;
+                  return (
+                    <li
+                      key={d.day}
+                      title={label}
+                      style={i === 0 ? { gridColumnStart: column(d.day) + 1 } : undefined}
+                      className={cn(
+                        "flex aspect-square min-w-0 flex-col items-center justify-center rounded-[5px] leading-none",
+                        level ? level.cell : future ? "border border-dashed" : "bg-muted",
+                        d.day === today && "ring-2 ring-foreground/70",
+                      )}
+                    >
+                      <span className={cn("text-[9px]", level ? "opacity-80" : "text-muted-foreground")} aria-hidden="true">
+                        {Number(d.day.slice(8))}
+                      </span>
+                      {d.seconds > 0 && (
+                        <span className="mt-px text-[8.5px] font-semibold tracking-tight tabular-nums sm:text-[9px]" aria-hidden="true">
+                          {short(d.seconds)}
+                        </span>
+                      )}
+                      <span className="sr-only">{label}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3 text-xs text-muted-foreground">
+        {[...LEVELS].reverse().map((l) => (
+          <span key={l.label} className="inline-flex items-center gap-1.5">
+            <span className={cn("size-3 rounded-[3px]", l.cell)} aria-hidden="true" />
+            {l.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

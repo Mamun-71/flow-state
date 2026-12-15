@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { deleteJob, saveJob } from "@/actions/jobs";
 import { PageHeader } from "@/components/page-header";
 import { JobsIcon } from "@/components/icons";
+import { JobTabs } from "@/components/job-stats";
 import { FieldError } from "@/components/task-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -135,6 +136,8 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
           </Button>
         }
       />
+
+      <JobTabs active="list" />
 
       {setup !== "ok" && (
         <div role="alert" className="rounded-2xl border border-status-over/40 bg-status-over/10 p-4 text-sm">
@@ -260,7 +263,7 @@ export function JobBoard({ data, filters }: { data: JobsPage; filters: JobFilter
 
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className="max-h-[calc(100dvh-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
-          {dialog && <JobForm key={dialog.job?.id ?? "new"} job={dialog.job} onDone={() => setDialog(null)} />}
+          {dialog && <JobForm key={dialog.job?.id ?? "new"} job={dialog.job} postNoReady={data.postNoReady} onDone={() => setDialog(null)} />}
         </DialogContent>
       </Dialog>
 
@@ -460,7 +463,10 @@ function JobCard({ job, onEdit, onDelete }: { job: JobApplication; onEdit: () =>
             <Building2Icon className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{job.organization}</span>
           </p>
-          <p className="mt-0.5 truncate text-sm">{job.post_name}</p>
+          <p className="mt-0.5 truncate text-sm">
+            {job.post_name}
+            {job.post_no ? <span className="text-muted-foreground">, Post No. {job.post_no}</span> : null}
+          </p>
         </div>
         <div className="flex shrink-0 items-center">
           {job.circular_url && (
@@ -610,7 +616,7 @@ function EmptyState({ hasJobs, onAdd, disabled }: { hasJobs: boolean; onAdd: () 
   );
 }
 
-function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () => void }) {
+function JobForm({ job, postNoReady, onDone }: { job: JobApplication | undefined; postNoReady: boolean; onDone: () => void }) {
   const isEdit = Boolean(job);
   const [pending, startTransition] = useTransition();
   const { register, handleSubmit, control, formState, setError, getValues } = useForm<JobFormInput, unknown, JobFormValues>({
@@ -619,6 +625,7 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
       title: job?.title ?? "",
       organization: job?.organization ?? "",
       postName: job?.post_name ?? "",
+      postNo: job?.post_no ?? "",
       grade: job?.grade ? String(job.grade) : "",
       applyDate: job?.apply_date ?? todayStr(),
       status: job?.status ?? "preli",
@@ -686,17 +693,25 @@ function JobForm({ job, onDone }: { job: JobApplication | undefined; onDone: () 
           <FieldError message={errors.title?.message} />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <Label htmlFor="job-org">Organization name</Label>
-            <Input id="job-org" maxLength={160} className="h-10" placeholder="e.g. Bangladesh Bank" aria-invalid={Boolean(errors.organization)} {...register("organization")} />
-            <FieldError message={errors.organization?.message} />
-          </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="job-org">Organization name</Label>
+          <Input id="job-org" maxLength={160} className="h-10" placeholder="e.g. Bangladesh Bank" aria-invalid={Boolean(errors.organization)} {...register("organization")} />
+          <FieldError message={errors.organization?.message} />
+        </div>
+
+        <div className={cn("grid gap-4", postNoReady && "sm:grid-cols-[minmax(0,1fr)_10rem]")}>
           <div className="grid gap-1.5">
             <Label htmlFor="job-post">Post name</Label>
             <Input id="job-post" maxLength={160} className="h-10" placeholder="e.g. Assistant Director" aria-invalid={Boolean(errors.postName)} {...register("postName")} />
             <FieldError message={errors.postName?.message} />
           </div>
+          {postNoReady && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="job-post-no">Post No.</Label>
+              <Input id="job-post-no" maxLength={40} className="h-10" placeholder="e.g. 12" aria-invalid={Boolean(errors.postNo)} {...register("postNo")} />
+              <FieldError message={errors.postNo?.message} />
+            </div>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
