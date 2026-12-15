@@ -1,4 +1,5 @@
-import { formatDate } from "@/lib/dates";
+import Link from "next/link";
+import { calendarYears, formatDate, statsHref } from "@/lib/dates";
 import { formatMinutes } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -85,5 +86,32 @@ export function YearCalendar({ days, today }: { days: { day: string; seconds: nu
         ))}
       </div>
     </div>
+  );
+}
+
+/** 2026 … 2030: which year the calendar shows. The current year is the default. */
+export function YearPicker({ value, period, picked, today }: { value: number; period: number; picked?: number; today: string }) {
+  const thisYear = Number(today.slice(0, 4));
+  return (
+    <nav aria-label="Year" className="-mx-1 max-w-full overflow-x-auto px-1">
+      <ul className="inline-flex gap-1 rounded-xl bg-muted p-1">
+        {calendarYears(today).map((y) => (
+          <li key={y}>
+            <Link
+              href={statsHref(period, y === thisYear ? undefined : y)}
+              scroll={false}
+              aria-current={y === value ? "page" : undefined}
+              className={cn(
+                "flex h-7 items-center rounded-lg px-2.5 text-xs text-muted-foreground tabular-nums transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                y === value && "bg-background font-medium text-foreground shadow-xs",
+              )}
+            >
+              {y}
+              {y === thisYear && picked !== undefined && picked !== thisYear ? <span className="sr-only"> (this year)</span> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

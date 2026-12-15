@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, diffDays, formatDayLabel, isDateStr, weekStart } from "@/lib/dates";
+import { addDays, calendarYears, diffDays, formatDayLabel, isDateStr, parseCalendarYear, statsHref, weekStart } from "@/lib/dates";
 import { formatClock, formatDuration, formatMinutesLong, parseDuration } from "@/lib/time";
 
 describe("calendar math", () => {
@@ -78,5 +78,25 @@ describe("durations", () => {
     expect(parseDuration("")).toBeNull();
     expect(parseDuration("1:75")).toBeNull();
     expect(parseDuration("an hour")).toBeNull();
+  });
+});
+
+describe("study calendar years", () => {
+  it("offers 2026 to 2030, and keeps going after 2030", () => {
+    expect(calendarYears("2026-12-15")).toEqual([2026, 2027, 2028, 2029, 2030]);
+    expect(calendarYears("2031-03-01").at(-1)).toBe(2031);
+  });
+
+  it("accepts only those years, otherwise the current one (undefined)", () => {
+    expect(parseCalendarYear("2028", "2026-12-15")).toBe(2028);
+    expect(parseCalendarYear("2019", "2026-12-15")).toBeUndefined();
+    expect(parseCalendarYear(undefined, "2026-12-15")).toBeUndefined();
+  });
+
+  it("keeps only non-default choices in the address", () => {
+    expect(statsHref(0, undefined)).toBe("/stats");
+    expect(statsHref(30, undefined)).toBe("/stats?period=30");
+    expect(statsHref(0, 2028)).toBe("/stats?year=2028");
+    expect(statsHref(7, 2027)).toBe("/stats?period=7&year=2027");
   });
 });

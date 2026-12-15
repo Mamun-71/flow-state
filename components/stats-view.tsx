@@ -1,6 +1,6 @@
 import { CategoryTime } from "@/components/category-time";
 import { ConsistencyHeatmap } from "@/components/stats-charts";
-import { YearCalendar } from "@/components/year-calendar";
+import { YearCalendar, YearPicker } from "@/components/year-calendar";
 import type { Stats } from "@/lib/stats";
 import { formatDate, periodLabel } from "@/lib/dates";
 import { formatMinutes } from "@/lib/time";
@@ -8,12 +8,16 @@ import { formatMinutes } from "@/lib/time";
 const hm = (seconds: number) => (seconds < 60 ? "0m" : formatMinutes(Math.round(seconds / 60)));
 
 /** Everything under the Statistics header, for one period. */
-export function StatsView({ stats, today }: { stats: Stats; today: string }) {
+export function StatsView({ stats, today, pickedYear }: { stats: Stats; today: string; pickedYear?: number }) {
   return (
     <>
       <Overview stats={stats} today={today} />
 
-      <Card title={`Hours per day, ${stats.year.year}`} description="Every day of this year with the time you studied. A session past midnight is split between the days.">
+      <Card
+        title={`Hours per day, ${stats.year.year}`}
+        description="Every day of the year with the time you studied. A session past midnight is split between the days."
+        action={<YearPicker value={stats.year.year} period={stats.period} picked={pickedYear} today={today} />}
+      >
         <YearCalendar days={stats.year.days} today={today} />
       </Card>
 
@@ -62,10 +66,13 @@ function Fact({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Card({ title, description, action, children }: { title: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="min-w-0 rounded-3xl border bg-card p-5 md:p-6">
-      <h2 className="font-heading text-[1.05rem] font-semibold tracking-tight">{title}</h2>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <h2 className="font-heading text-[1.05rem] font-semibold tracking-tight">{title}</h2>
+        {action}
+      </div>
       {description && <p className="mt-0.5 mb-4 text-xs text-muted-foreground">{description}</p>}
       {children}
     </section>

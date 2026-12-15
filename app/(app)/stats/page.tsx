@@ -4,15 +4,17 @@ import { PageHeader } from "@/components/page-header";
 import { StatsIcon } from "@/components/icons";
 import { StatsView } from "@/components/stats-view";
 import { getStats } from "@/lib/stats";
-import { formatDate, parsePeriod, todayStr } from "@/lib/dates";
+import { formatDate, parseCalendarYear, parsePeriod, todayStr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Statistics" };
 
 export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
-  const { period: periodParam } = await searchParams;
+  const { period: periodParam, year: yearParam } = await searchParams;
   const period = parsePeriod(periodParam);
-  const stats = await getStats(period);
   const today = todayStr();
+  // A picked year stays in the address; no year means the current one.
+  const year = parseCalendarYear(yearParam, today);
+  const stats = await getStats(period, year);
 
   return (
     <div className="grid gap-6">
@@ -20,10 +22,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/stats">) {
         icon={<StatsIcon className="size-6.5" />}
         title="Statistics"
         description={`${formatDate(stats.startDate, "d MMM")} to ${formatDate(stats.endDate, "d MMM yyyy")}`}
-        actions={<PeriodPicker value={period} />}
+        actions={<PeriodPicker value={period} year={year} />}
       />
 
-      <StatsView stats={stats} today={today} />
+      <StatsView stats={stats} today={today} pickedYear={year} />
     </div>
   );
 }

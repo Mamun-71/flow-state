@@ -132,3 +132,24 @@ export function secondsOnDay(sessions: { started_at: string; ended_at: string | 
 export function secondsToday(sessions: { started_at: string; ended_at: string | null }[]): number {
   return secondsOnDay(sessions, todayStr());
 }
+
+/** Years the study calendar can show: 2026 to 2030, stretching on if the app outlives that. */
+export function calendarYears(today = todayStr()): number[] {
+  const last = Math.max(2030, Number(today.slice(0, 4)));
+  return Array.from({ length: last - 2026 + 1 }, (_, i) => 2026 + i);
+}
+
+/** A ?year= value that is one of the calendar years, or undefined (the current year). */
+export function parseCalendarYear(value: unknown, today = todayStr()): number | undefined {
+  const n = Number(value);
+  return calendarYears(today).includes(n) ? n : undefined;
+}
+
+/** /stats with only the non-default choices in the address (all time, this year). */
+export function statsHref(period: number, year: number | undefined): string {
+  const params = new URLSearchParams();
+  if (period) params.set("period", String(period));
+  if (year) params.set("year", String(year));
+  const qs = params.toString();
+  return qs ? `/stats?${qs}` : "/stats";
+}

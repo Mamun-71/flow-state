@@ -14,7 +14,7 @@ export type BreakdownRow = {
 
 export type Stats = {
   period: Period;
-  /** This calendar year, every day Jan 1 to Dec 31 with the seconds studied. */
+  /** One calendar year (this one by default), every day Jan 1 to Dec 31 with the seconds studied. */
   year: { year: number; days: { day: string; seconds: number }[] };
   startDate: string;
   endDate: string;
@@ -38,8 +38,8 @@ type SessionRow = {
   task: { id: string; category_id: string; subcategory_id: string | null } | null;
 };
 
-/** Statistics for the last `period` days, or all time when period is 0. */
-export async function getStats(period: Period): Promise<Stats> {
+/** Statistics for the last `period` days (all time when 0), with the calendar for `year` (default: this year). */
+export async function getStats(period: Period, year?: number): Promise<Stats> {
   const supabase = await createClient();
   const today = todayStr();
   // "All time" starts at the first session ever.
@@ -112,11 +112,19 @@ export async function getStats(period: Period): Promise<Stats> {
   }
   const best = days.reduce<{ day: string; seconds: number } | null>((b, d) => (d.seconds > (b?.seconds ?? 0) ? d : b), null);
 
-  // ── This calendar year, day by day ─────────────────────────
-  const yearNo = Number(today.slice(0, 4));
+  // ── The calendar year (the current one unless another is picked), day by day ──
+  const thisYear = Number(today.slice(0, 4));
+  const yearNo = year ?? thisYear;
   const yearStart = `${yearNo}-01-01`;
-  // All time, or a period reaching back to Jan 1, already has every session of the year.
-  const yearPerDay = period === 0 || range.startDate <= yearStart ? perDay : await secondsPerDay(supabase, yearStart, range.end, now);
+  const nextYearStart = `${yearNo + 1}-01-01`;
+  // All time already has every session; so does a period reaching back to Jan 1 of this year.
+  // A year still to come has nothing to read.
+  const yearPerDay =
+    period === 0 || (yearNo === thisYear && range.startDate <= yearStart)
+      ? perDay
+      : yearNo > thisYear
+        ? new Map<string, number>()
+        : await secondsPerDay(supabase, yearStart, yearNo === thisYear ? range.end : dayStart(nextYearStart), now);
   const yearDays: { day: string; seconds: number }[] = [];
   for (let day = yearStart; day <= `${yearNo}-12-31`; day = addDays(day, 1)) {
     yearDays.push({ day, seconds: Math.round(yearPerDay.get(day) ?? 0) });
